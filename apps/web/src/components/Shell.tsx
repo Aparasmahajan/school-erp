@@ -58,6 +58,7 @@ const GROUPS: { title?: string; items: Item[] }[] = [
     title: 'Administration',
     items: [
       { to: '/roles', label: 'Roles & access', icon: 'roles', show: (a) => a.can('roles.manage') },
+      { to: '/messages', label: 'Messages', icon: 'message', show: (a) => a.can('messages.view') },
       { to: '/settings', label: 'School settings', icon: 'settings', show: (a) => a.can('settings.manage') },
     ],
   },

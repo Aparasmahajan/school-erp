@@ -36,7 +36,24 @@ const schema = z.object({
   TELEMETRY_HEARTBEAT_SECONDS: z.coerce.number().int().min(30).max(86_400).default(300),
   TELEMETRY_FLUSH_SECONDS: z.coerce.number().int().min(1).max(3600).default(15),
   TELEMETRY_OUTBOX: z.string().default('.data/control-outbox.json'),
+  // Messages to parents and staff (all optional; a channel with no provider is off).
+  SMS_PROVIDER: z.enum(['twilio', 'log']).optional(),
+  TWILIO_ACCOUNT_SID: z.string().optional(),
+  TWILIO_AUTH_TOKEN: z.string().optional(),
+  TWILIO_FROM: z.string().optional(),
+  WHATSAPP_PROVIDER: z.enum(['meta', 'log']).optional(),
+  WHATSAPP_TOKEN: z.string().optional(),
+  WHATSAPP_PHONE_NUMBER_ID: z.string().optional(),
+  WHATSAPP_LANGUAGE: z.string().regex(/^[a-z]{2,3}(_[A-Z]{2})?$/, 'WHATSAPP_LANGUAGE looks like en or en_US.').default('en'),
+  EMAIL_PROVIDER: z.enum(['smtp', 'log']).optional(),
+  SMTP_URL: z.string().optional(),
+  EMAIL_FROM: z.string().optional(),
+  PHONE_COUNTRY_CODE: z.string().regex(/^\d{1,3}$/, 'PHONE_COUNTRY_CODE is digits only, like 91.').default('91'),
 });
+
+export type SmsConfig = { provider: 'twilio'; accountSid: string; authToken: string; from: string } | { provider: 'log' };
+export type WhatsAppConfig = { provider: 'meta'; token: string; phoneNumberId: string; language: string } | { provider: 'log'; language: string };
+export type EmailConfig = { provider: 'smtp'; url: string; from: string } | { provider: 'log' };
 
 export interface Config {
   env: 'development' | 'production' | 'test';
@@ -59,6 +76,14 @@ export interface Config {
     heartbeatSeconds: number;
     flushSeconds: number;
     outboxPath: string;
+  };
+  /** Message channels. One left out is not set up. */
+  notify: {
+    sms?: SmsConfig;
+    whatsapp?: WhatsAppConfig;
+    email?: EmailConfig;
+    /** Added to 10-digit local phone numbers. */
+    countryCode: string;
   };
 }
 
@@ -125,7 +150,44 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     };
   }
 
+  const need = (what: string, keys: [string, string | undefined][]) => {
+    const missing = keys.filter(([, v]) => !v).map(([k]) => k);
+    if (missing.length) throw new ConfigError(`${what} needs ${missing.join(', ')}.`);
+  };
+  // The log provider writes messages to this console instead of sending them. In the demo
+  // school it is the default, so the screens work without an SMS account.
+  const fallback = demoSeed ? ('log' as const) : undefined;
+  const smsProvider = e.SMS_PROVIDER ?? fallback;
+  const waProvider = e.WHATSAPP_PROVIDER ?? fallback;
+  const emailProvider = e.EMAIL_PROVIDER ?? fallback;
+  if (e.NODE_ENV === 'production' && [smsProvider, waProvider, emailProvider].includes('log')) {
+    throw new ConfigError('The "log" message provider only writes messages to the console; it cannot be used in production.');
+  }
+  let sms: SmsConfig | undefined;
+  if (smsProvider === 'twilio') {
+    need('SMS_PROVIDER=twilio', [['TWILIO_ACCOUNT_SID', e.TWILIO_ACCOUNT_SID], ['TWILIO_AUTH_TOKEN', e.TWILIO_AUTH_TOKEN], ['TWILIO_FROM', e.TWILIO_FROM]]);
+    sms = { provider: 'twilio', accountSid: e.TWILIO_ACCOUNT_SID!, authToken: e.TWILIO_AUTH_TOKEN!, from: e.TWILIO_FROM! };
+  } else if (smsProvider === 'log') sms = { provider: 'log' };
+  let whatsapp: WhatsAppConfig | undefined;
+  if (waProvider === 'meta') {
+    need('WHATSAPP_PROVIDER=meta', [['WHATSAPP_TOKEN', e.WHATSAPP_TOKEN], ['WHATSAPP_PHONE_NUMBER_ID', e.WHATSAPP_PHONE_NUMBER_ID]]);
+    whatsapp = { provider: 'meta', token: e.WHATSAPP_TOKEN!, phoneNumberId: e.WHATSAPP_PHONE_NUMBER_ID!, language: e.WHATSAPP_LANGUAGE };
+  } else if (waProvider === 'log') whatsapp = { provider: 'log', language: e.WHATSAPP_LANGUAGE };
+  let email: EmailConfig | undefined;
+  if (emailProvider === 'smtp') {
+    need('EMAIL_PROVIDER=smtp', [['SMTP_URL', e.SMTP_URL], ['EMAIL_FROM', e.EMAIL_FROM]]);
+    let url: URL;
+    try {
+      url = new URL(e.SMTP_URL!);
+    } catch {
+      throw new ConfigError('SMTP_URL looks like smtps://user:password@smtp.example.org:465.');
+    }
+    if (!['smtp:', 'smtps:'].includes(url.protocol)) throw new ConfigError('SMTP_URL must start with smtp:// or smtps://.');
+    email = { provider: 'smtp', url: e.SMTP_URL!, from: e.EMAIL_FROM! };
+  } else if (emailProvider === 'log') email = { provider: 'log' };
+
   return {
+    notify: { sms, whatsapp, email, countryCode: e.PHONE_COUNTRY_CODE },
     control,
     env: e.NODE_ENV,
     port: e.PORT,

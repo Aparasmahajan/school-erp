@@ -4,6 +4,8 @@ import { secureHeaders } from 'hono/secure-headers';
 import { PUBLIC_ROUTES, authenticate } from './auth/middleware';
 import { emitServerError, getSettings, type AppEnv, type Deps } from './context';
 import { HttpError } from './lib/errors';
+import { Notifier } from './notify/notifier';
+import { sendersFromConfig } from './notify/senders';
 import { attendanceRoutes } from './routes/attendance';
 import { authRoutes } from './routes/auth';
 import { classesRoutes } from './routes/classes';
@@ -13,6 +15,7 @@ import { leaveRoutes } from './routes/leave';
 import { familyRoutes } from './routes/family';
 import { guardiansRoutes } from './routes/guardians';
 import { meRoutes } from './routes/me';
+import { messagesRoutes } from './routes/messages';
 import { rolesRoutes } from './routes/roles';
 import { settingsRoutes } from './routes/settings';
 import { staffRoutes } from './routes/staff';
@@ -20,7 +23,9 @@ import { staffAttendanceRoutes } from './routes/staffAttendance';
 import { studentsRoutes } from './routes/students';
 import { zonesRoutes } from './routes/zones';
 
-export function createApp(deps: Deps): Hono<AppEnv> {
+/** `notifier` defaults to one using the providers in `config` that is never started (tests). */
+export function createApp(input: Omit<Deps, 'notifier'> & { notifier?: Notifier }): Hono<AppEnv> {
+  const deps: Deps = { ...input, notifier: input.notifier ?? new Notifier(input.store, input.config, sendersFromConfig(input.config)) };
   const app = new Hono<AppEnv>();
 
   app.use(
@@ -77,6 +82,7 @@ export function createApp(deps: Deps): Hono<AppEnv> {
   app.route('/api/leave', leaveRoutes(deps));
   app.route('/api/guardians', guardiansRoutes(deps));
   app.route('/api/family', familyRoutes(deps));
+  app.route('/api/messages', messagesRoutes(deps));
 
   app.onError((err, c) => {
     if (err instanceof HttpError) return c.json({ error: err.message, ...(err.details ?? {}) }, err.status);

@@ -11,6 +11,7 @@ import { Dashboard } from './pages/Dashboard';
 import { Family } from './pages/Family';
 import { Login } from './pages/Login';
 import { Roles } from './pages/Roles';
+import { Messages } from './pages/Messages';
 import { Settings } from './pages/Settings';
 import { Staff } from './pages/Staff';
 import { StaffAttendance } from './pages/StaffAttendance';
@@ -63,6 +64,7 @@ export function App() {
           <Route path="zones" element={<Zones />} />
           <Route path="roles" element={<Roles />} />
           <Route path="settings" element={<Settings />} />
+          <Route path="messages" element={<Messages />} />
           <Route
             path="*"
             element={

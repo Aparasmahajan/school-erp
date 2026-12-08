@@ -68,6 +68,12 @@ Delete `apps/api/.data/` to start the demo again.
 Run **one** API process per spreadsheet, and treat the sheet as read-only for people while
 the app is in use. Why: `docs/ARCHITECTURE.md`.
 
+## Messages to parents
+
+Absence messages, fee reminders and login links go by SMS (Twilio), WhatsApp (Cloud API)
+or email (SMTP) once a provider is set in `apps/api/.env`. The demo prints them in the
+API's console instead. Setup and the exact wording to register: `docs/NOTIFICATIONS.md`.
+
 ## Windows app
 
 `apps/desktop` is a Tauri 2 shell around the same web build. On a Windows machine with

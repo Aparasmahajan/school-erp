@@ -11,11 +11,12 @@ import { z } from 'zod';
  */
 
 /** Bumped when the school storage schema changes; reported in heartbeats. */
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 const SAFE_KEYS = [
   'date', 'sectionId', 'classId', 'status', 'roles', 'role', 'present', 'absent', 'late', 'leave',
   'changed', 'created', 'zoneId', 'distanceM', 'accuracyM', 'radiusM', 'active', 'sortOrder',
+  'kind', 'channel', 'queued', 'skipped', 'cancelled',
 ] as const;
 
 function pickSafe(value: unknown): Record<string, unknown> | undefined {

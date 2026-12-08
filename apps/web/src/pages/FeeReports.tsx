@@ -1,14 +1,15 @@
 import { useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { PAYMENT_MODES, addDays, formatInr } from '@school/core/browser';
 import { api } from '../lib/api';
-import { longDate, shortDate } from '../lib/format';
+import { dateTime, longDate, shortDate } from '../lib/format';
 import { useAccess } from '../lib/session';
-import type { ClassInfo, DayBook, OverdueRow } from '../lib/types';
+import { CHANNEL_LABEL, useChannels } from '../lib/messages';
+import type { ClassInfo, DayBook, OverdueData } from '../lib/types';
 import { Icon } from '../components/Icon';
 import { ReceiptModal } from '../components/Receipt';
-import { Empty, Notice, Page, Spinner } from '../components/ui';
+import { Empty, Modal, Notice, Page, Spinner } from '../components/ui';
 
 const time = (iso: string) => new Date(iso).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
 
@@ -112,12 +113,15 @@ export function FeeOverdue() {
   const [sectionId, setSectionId] = useState('');
   const classes = useQuery({ queryKey: ['classes'], queryFn: () => api<{ classes: ClassInfo[] }>('/api/classes') });
   const sections = useMemo(() => (classes.data?.classes ?? []).flatMap((c) => c.sections).filter((s) => s.canViewStudents), [classes.data]);
+  const [asking, setAsking] = useState(false);
+  const [result, setResult] = useState<ReminderResult | null>(null);
   const q = useQuery({
     queryKey: ['fees', 'overdue', sectionId],
-    queryFn: () => api<{ today: string; students: OverdueRow[]; total: number }>(`/api/fees/overdue?${new URLSearchParams({ sectionId }).toString()}`),
+    queryFn: () => api<OverdueData>(`/api/fees/overdue?${new URLSearchParams({ sectionId }).toString()}`),
     placeholderData: (prev) => prev,
   });
   const d = q.data;
+  const sectionLabel = sections.find((s) => s.id === sectionId)?.label;
 
   return (
     <Page eyebrow={d ? `${d.students.length} students · ${formatInr(d.total)} overdue` : ''} title="Overdue fees">
@@ -129,7 +133,21 @@ export function FeeOverdue() {
             {sections.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
           </select>
         </label>
+        {d?.reminders && d.students.length > 0 && (
+          <div className="field" style={{ justifyContent: 'flex-end' }}>
+            <button type="button" className="btn" onClick={() => { setResult(null); setAsking(true); }} disabled={!d.reminders.channel}>
+              <Icon name="message" size={18} /> Send reminders
+            </button>
+          </div>
+        )}
       </div>
+      {d?.reminders && !d.reminders.channel && d.students.length > 0 && (
+        <p className="hint">Reminders need SMS or WhatsApp to be set up on the server.</p>
+      )}
+      {result && <ReminderNotice r={result} />}
+      {asking && d?.reminders?.channel && (
+        <ConfirmReminders data={d} sectionId={sectionId} sectionLabel={sectionLabel} onClose={() => setAsking(false)} onSent={(r) => { setAsking(false); setResult(r); }} />
+      )}
       <section className="card card-flush" aria-label="Students with overdue fees">
         {q.isPending && <div style={{ padding: 16 }}><Spinner /></div>}
         {q.error && <div style={{ padding: 16 }}><Notice tone="bad">{q.error.message}</Notice></div>}
@@ -144,6 +162,7 @@ export function FeeOverdue() {
                   <th scope="col" style={{ textAlign: 'right' }}>Overdue</th>
                   <th scope="col">Oldest</th>
                   <th scope="col">Main contact</th>
+                  {d.reminders && <th scope="col">Reminded</th>}
                   {access.can('fees.collect') && <th scope="col"><span className="sr-only">Collect</span></th>}
                 </tr>
               </thead>
@@ -164,6 +183,7 @@ export function FeeOverdue() {
                       <p className="small">{s.guardianName || '—'}</p>
                       <p className="tiny muted num">{s.guardianPhone}</p>
                     </td>
+                    {d.reminders && <td className="small num">{s.lastReminder ? dateTime(s.lastReminder) : <span className="muted">Not yet</span>}</td>}
                     {access.can('fees.collect') && (
                       <td>
                         <Link className="btn" to={`/fees?student=${s.studentId}`}>Collect</Link>
@@ -177,5 +197,84 @@ export function FeeOverdue() {
         )}
       </section>
     </Page>
+  );
+}
+
+interface ReminderResult {
+  queued: number;
+  recent: number;
+  noPhone: number;
+  channel: 'SMS' | 'WHATSAPP';
+}
+
+function ConfirmReminders({
+  data,
+  sectionId,
+  sectionLabel,
+  onClose,
+  onSent,
+}: {
+  data: OverdueData;
+  sectionId: string;
+  sectionLabel?: string;
+  onClose: () => void;
+  onSent: (r: ReminderResult) => void;
+}) {
+  const qc = useQueryClient();
+  const channels = useChannels();
+  const r = data.reminders!;
+  const cutoff = new Date(Date.now() - r.skipDays * 86_400_000).toISOString();
+  const recent = data.students.filter((s) => s.lastReminder && s.lastReminder > cutoff).length;
+  const due = data.students.length - recent;
+  const channel = r.channel!;
+  const send = useMutation({
+    mutationFn: () => api<ReminderResult>('/api/fees/reminders', { method: 'POST', body: sectionId ? { sectionId } : {} }),
+    onSuccess: (res) => {
+      void qc.invalidateQueries({ queryKey: ['fees', 'overdue'] });
+      onSent(res);
+    },
+  });
+  return (
+    <Modal title="Send fee reminders" onClose={onClose}>
+      <div className="stack">
+        {send.error && <Notice tone="bad">{send.error.message}</Notice>}
+        {due > 0 ? (
+          <p>
+            {channel === 'SMS' ? 'An SMS' : 'A WhatsApp message'} to the main contact of <strong className="num">{due}</strong> {due === 1 ? 'student' : 'students'}
+            {sectionLabel ? ` in ${sectionLabel}` : ''} with overdue fees.
+          </p>
+        ) : (
+          <p>Everyone here with overdue fees was reminded in the last {r.skipDays} days, so there is no one to send to now.</p>
+        )}
+        {recent > 0 && due > 0 && (
+          <p className="small muted">
+            {recent} {recent === 1 ? 'was' : 'were'} reminded in the last {r.skipDays} days and will be skipped.
+          </p>
+        )}
+        {due > 0 && <p className="small muted">They read: "Dear …, fees of Rs … for … are overdue since …. Please pay at the school office."</p>}
+        {channels.data?.[channel] === 'test' && <Notice tone="info">Test mode: the messages are printed in the server's window, not sent.</Notice>}
+        <div className="modal-actions">
+          <button type="button" className="btn" onClick={onClose}>Cancel</button>
+          <button type="button" className="btn btn-primary" disabled={send.isPending || due === 0} onClick={() => send.mutate()}>
+            {send.isPending ? 'Sending…' : `Send ${due} ${due === 1 ? 'reminder' : 'reminders'}`}
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+function ReminderNotice({ r }: { r: ReminderResult }) {
+  const access = useAccess();
+  const skipped = [
+    r.recent > 0 && `${r.recent} reminded in the last week`,
+    r.noPhone > 0 && `${r.noPhone} with no phone number on file`,
+  ].filter(Boolean);
+  return (
+    <Notice tone={r.queued > 0 ? 'ok' : 'warn'}>
+      {r.queued > 0 ? `Sending ${r.queued} ${r.queued === 1 ? 'reminder' : 'reminders'} by ${CHANNEL_LABEL[r.channel]}.` : 'No reminders were sent.'}
+      {skipped.length > 0 && ` Skipped: ${skipped.join(', ')}.`}
+      {access.can('messages.view') && <> <Link to="/messages">See the message log</Link></>}
+    </Notice>
   );
 }

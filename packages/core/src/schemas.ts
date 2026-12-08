@@ -105,12 +105,18 @@ const staffRoles = z
   .min(1, 'Choose at least one role.')
   .refine((roles) => roles.every((r) => STAFF_ROLE_KEYS.includes(r)), "Parent logins are given from the student's profile.");
 
+/** Send an invite link for the person, besides showing it to copy. */
+const sendBy = z.enum(['EMAIL', 'SMS', 'WHATSAPP']).optional();
+
 export const createStaffInput = z.strictObject({
   name: required(120, 'Name'),
   email,
   phone: phone.default(''),
   roles: staffRoles,
+  sendBy,
 });
+
+export const staffInviteInput = z.strictObject({ sendBy });
 
 export const updateStaffInput = z.strictObject({
   name: required(120, 'Name').optional(),
@@ -121,7 +127,11 @@ export const updateStaffInput = z.strictObject({
 
 // ── parent logins ──
 /** The email the parent signs in with. Which guardian it is for comes from the URL. */
-export const parentLoginInput = z.strictObject({ email });
+export const parentLoginInput = z.strictObject({ email, sendBy });
+
+// ── messages ──
+/** Fee reminders for every overdue student the sender can see, or one section's. */
+export const feeRemindersInput = z.strictObject({ sectionId: z.string().min(1).max(60).optional() });
 
 // ── classes ──
 export const createClassInput = z.strictObject({
@@ -294,6 +304,9 @@ export const settingsInput = z.strictObject({
   accentColor: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Use a colour like #13795B.').optional(),
   staffStartTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use a time like 08:00.').optional(),
   geoMaxAccuracyM: z.number().int().min(10).max(1000).optional(),
+  absenceMessages: z.boolean().optional(),
+  absenceDelayMinutes: z.number().int().min(0, 'Use 0 to 240 minutes.').max(240, 'Use 0 to 240 minutes.').optional(),
+  parentChannel: z.enum(['SMS', 'WHATSAPP']).optional(),
 });
 
 export type CreateStudentInput = z.infer<typeof createStudentInput>;

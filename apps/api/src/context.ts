@@ -26,12 +26,15 @@ import {
   type UserRoleRow,
 } from '@school/core';
 import type { Config } from './config';
+import type { Notifier } from './notify/notifier';
 import { HttpError } from './lib/errors';
 import type { Store } from './store';
 
 export interface Deps {
   store: Store;
   config: Config;
+  /** The outbox for SMS, WhatsApp and email. */
+  notifier: Notifier;
 }
 
 export type AppEnv = { Variables: { actor: Actor; user: UserRow; grants: Grant[] } };

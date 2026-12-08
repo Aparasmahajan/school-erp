@@ -125,6 +125,11 @@ Built (v0.1):
   (`/api/guardians/:id/login`); one email is one login across siblings. Parents land on
   "My children" (`/api/family`): attendance, fees and receipts, leave requests. Access is the
   PARENT role (OWN_CHILD grants) plus linked guardian rows; the role ends with the last link.
+- Messages: absence messages, fee reminders and login links by SMS (Twilio), WhatsApp
+  (Cloud API) or email (SMTP) through an outbox in the `messages` table, sent and retried by
+  the API process (`apps/api/src/notify/`, `/api/messages`). Each message is checked again
+  just before sending. Keys live in `.env`; only counts, kind and channel reach the audit
+  trail. See `NOTIFICATIONS.md`.
 - New capabilities reach schools whose roles matrix was saved earlier: `loadGrants` applies
   defaults for capabilities missing from the `roles.knownCapabilities` setting.
 - Dashboard, school settings, demo school for development.

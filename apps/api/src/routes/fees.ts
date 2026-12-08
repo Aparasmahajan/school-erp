@@ -19,6 +19,7 @@ import {
   todayIn,
   updateFeeHeadInput,
   updateFeeItemInput,
+  feeRemindersInput,
   type FeeData,
   type FeeReceiptRow,
   type SchoolSettings,
@@ -28,7 +29,12 @@ import {
 import { SCHOOL, audit, getSettings, guard, sectionLabels, type AppEnv, type Ctx, type Deps } from '../context';
 import { HttpError, badRequest, conflict, notFound } from '../lib/errors';
 import { readBody } from '../lib/http';
+import { guardianToMessage, newMessage } from '../notify/notifier';
+import { longDate, rupees } from '../notify/templates';
 import type { Store } from '../store';
+
+/** A student is reminded about fees at most once in this many days. */
+const REMIND_GAP_DAYS = 7;
 
 const studentTarget = (s: Pick<StudentRow, 'id' | 'sectionId'>): Target => ({ kind: 'student', studentId: s.id, sectionId: s.sectionId });
 const fullName = (s: Pick<StudentRow, 'firstName' | 'lastName'>) => `${s.firstName} ${s.lastName}`.trim();
@@ -97,7 +103,7 @@ function reachableStudent(c: Ctx, school: School, id: string): StudentRow {
   return s;
 }
 
-export function feesRoutes({ store, config }: Deps) {
+export function feesRoutes({ store, config, notifier }: Deps) {
   const r = new Hono<AppEnv>();
   const today = async () => todayIn((await getSettings(store, config)).timezone);
 
@@ -403,11 +409,8 @@ export function feesRoutes({ store, config }: Deps) {
     return c.json({ date, today: day, total, count, byMode, receipts: rows });
   });
 
-  /** Students with overdue fees, filtered to those the caller may see. */
-  r.get('/overdue', async (c) => {
-    const g = guard(c);
-    if (!g.has('fees.view')) throw new HttpError(403, "You don't have access to fees.");
-    const sectionId = c.req.query('sectionId') ?? '';
+  /** Students with overdue fees that the caller may see, most owed first. Guardians unmasked: callers mask. */
+  async function overdueStudents(g: ReturnType<typeof guard>, sectionId: string) {
     const [fees, school, guardians, day] = await Promise.all([loadFees(store), loadSchool(store), store.all('guardians'), today()]);
     const paid = paidByStudentItem(fees.receipts);
     const primary = new Map<string, (typeof guardians)[number]>();
@@ -417,25 +420,119 @@ export function feesRoutes({ store, config }: Deps) {
       .filter((s) => g.can('fees.view', studentTarget(s)))
       .map((s) => {
         const dues = studentDues({ id: s.id, classId: school.classId(s) }, fees, day, paid);
-        const totals = dueTotals(dues);
-        const gd = primary.get(s.id);
-        return {
-          studentId: s.id,
-          name: fullName(s),
-          admissionNo: s.admissionNo,
-          sectionLabel: school.label(s),
-          rollNo: s.rollNo,
-          overdue: totals.overdue,
-          outstanding: totals.outstanding,
-          oldestOverdue: totals.oldestOverdue,
-          items: dues.filter((d) => d.status === 'overdue').length,
-          guardianName: gd?.name ?? '',
-          guardianPhone: maskPhone(gd?.phone ?? ''),
-        };
+        const items = dues.filter((d) => d.status === 'overdue').length;
+        return { s, totals: dueTotals(dues), items, sectionLabel: school.label(s), guardian: primary.get(s.id) };
       })
-      .filter((row) => row.overdue > 0)
-      .sort((a, b) => b.overdue - a.overdue || a.sectionLabel.localeCompare(b.sectionLabel, undefined, { numeric: true }));
-    return c.json({ today: day, students: rows, total: rows.reduce((sum, row) => sum + row.overdue, 0) });
+      .filter((row) => row.totals.overdue > 0)
+      .sort((a, b) => b.totals.overdue - a.totals.overdue || a.sectionLabel.localeCompare(b.sectionLabel, undefined, { numeric: true }));
+    return { rows, guardians, day };
+  }
+
+  /** When each student was last sent a fee reminder that wasn't stopped or refused. */
+  async function lastReminders(): Promise<Map<string, string>> {
+    const last = new Map<string, string>();
+    for (const m of await store.all('messages')) {
+      if (m.kind !== 'FEES_DUE' || m.status === 'CANCELLED' || m.status === 'FAILED') continue;
+      if ((last.get(m.studentId) ?? '') < m.createdAt) last.set(m.studentId, m.createdAt);
+    }
+    return last;
+  }
+
+  /** Students with overdue fees, filtered to those the caller may see. */
+  r.get('/overdue', async (c) => {
+    const g = guard(c);
+    if (!g.has('fees.view')) throw new HttpError(403, "You don't have access to fees.");
+    const [{ rows: list, day }, settings] = await Promise.all([overdueStudents(g, c.req.query('sectionId') ?? ''), getSettings(store, config)]);
+    const canRemind = g.can('fees.remind', SCHOOL);
+    const reminded = canRemind ? await lastReminders() : new Map<string, string>();
+    const rows = list.map(({ s, totals, items, sectionLabel, guardian }) => ({
+      studentId: s.id,
+      name: fullName(s),
+      admissionNo: s.admissionNo,
+      sectionLabel,
+      rollNo: s.rollNo,
+      overdue: totals.overdue,
+      outstanding: totals.outstanding,
+      oldestOverdue: totals.oldestOverdue,
+      items,
+      guardianName: guardian?.name ?? '',
+      guardianPhone: maskPhone(guardian?.phone ?? ''),
+      lastReminder: reminded.get(s.id) ?? null,
+    }));
+    return c.json({
+      today: day,
+      students: rows,
+      total: rows.reduce((sum, row) => sum + row.overdue, 0),
+      reminders: canRemind ? { channel: notifier.parentChannel(settings), skipDays: REMIND_GAP_DAYS } : null,
+    });
+  });
+
+  /**
+   * Queue a fee reminder for every overdue student the caller can see (or one section's).
+   * A student reminded in the last week is skipped, so a second click sends nothing twice.
+   */
+  r.post('/reminders', async (c) => {
+    const g = guard(c);
+    g.require('fees.remind', SCHOOL, "You can't send fee reminders.");
+    const body = await readBody(c, feeRemindersInput);
+    const settings = await getSettings(store, config);
+    const channel = notifier.parentChannel(settings);
+    if (!channel) throw conflict('No SMS or WhatsApp provider is set up on this server, so reminders cannot be sent.');
+
+    const result = await store.exclusive(async () => {
+      const [{ rows, guardians }, reminded] = await Promise.all([overdueStudents(g, body.sectionId ?? ''), lastReminders()]);
+      const now = new Date();
+      const nowIso = now.toISOString();
+      const cutoff = new Date(now.getTime() - REMIND_GAP_DAYS * 86_400_000).toISOString();
+      const out = { queued: 0, recent: 0, noPhone: 0 };
+      const messages = [];
+      for (const { s, totals, sectionLabel } of rows) {
+        if ((reminded.get(s.id) ?? '') > cutoff) {
+          out.recent += 1;
+          continue;
+        }
+        const contact = guardianToMessage(guardians, s.id, (p) => notifier.phone(p));
+        if (!contact) {
+          out.noPhone += 1;
+          continue;
+        }
+        messages.push(
+          newMessage({
+            kind: 'FEES_DUE',
+            channel,
+            to: contact.to,
+            toName: contact.gd.name,
+            studentId: s.id,
+            refKey: `FEES_DUE:${s.id}:${nowIso.slice(0, 10)}`,
+            params: {
+              name: contact.gd.name,
+              amount: rupees(totals.overdue),
+              student: s.firstName,
+              section: sectionLabel,
+              since: longDate(totals.oldestOverdue),
+              school: settings.schoolName,
+            },
+            sendAfter: nowIso,
+            createdBy: g.actor.userId,
+            createdAt: nowIso,
+          })
+        );
+      }
+      if (messages.length) await store.insert('messages', messages);
+      out.queued = messages.length;
+      return out;
+    });
+
+    await audit(store, {
+      actorId: g.actor.userId,
+      action: 'fees.remind',
+      entity: 'fees',
+      entityId: body.sectionId ?? 'school',
+      before: null,
+      after: { sectionId: body.sectionId, kind: 'FEES_DUE', channel, queued: result.queued, skipped: result.recent + result.noPhone },
+    });
+    if (result.queued) notifier.poke();
+    return c.json({ ...result, channel });
   });
 
   return r;

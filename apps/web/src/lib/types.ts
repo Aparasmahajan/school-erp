@@ -235,6 +235,16 @@ export interface OverdueRow {
   items: number;
   guardianName: string;
   guardianPhone: string;
+  /** When the last fee reminder went; only for people who can send them. */
+  lastReminder: string | null;
+}
+
+export interface OverdueData {
+  today: string;
+  students: OverdueRow[];
+  total: number;
+  /** Null when the caller can't send reminders. Channel null: no SMS or WhatsApp set up. */
+  reminders: { channel: 'SMS' | 'WHATSAPP' | null; skipDays: number } | null;
 }
 
 export interface FeeHead {
@@ -319,4 +329,40 @@ export interface FamilyChild {
 export interface FamilyData {
   today: string;
   children: FamilyChild[];
+}
+
+// ── messages ──
+export type MessageChannel = 'SMS' | 'WHATSAPP' | 'EMAIL';
+/** on = sends for real; test = printed in the server's console (demo); off = not set up. */
+export type ChannelStates = Record<MessageChannel, 'on' | 'test' | 'off'>;
+export type MessageStatus = 'QUEUED' | 'SENT' | 'FAILED' | 'CANCELLED';
+export type MessageKind = 'ABSENT' | 'FEES_DUE' | 'INVITE';
+
+export interface MessageItem {
+  id: string;
+  kind: MessageKind;
+  channel: MessageChannel;
+  to: string;
+  toName: string;
+  student: { id: string; name: string; sectionLabel: string } | null;
+  text: string;
+  status: MessageStatus;
+  attempts: number;
+  error: string;
+  sendAfter: string;
+  sentAt: string;
+  createdAt: string;
+}
+
+export interface MessageLog {
+  channels: ChannelStates;
+  counts: Record<MessageStatus, number>;
+  total: number;
+  messages: MessageItem[];
+}
+
+/** Where an invite link was sent, besides being shown to copy. */
+export interface SentTo {
+  channel: MessageChannel;
+  to: string;
 }

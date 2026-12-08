@@ -231,6 +231,39 @@ export interface LeaveRow {
   decisionNote: string;
 }
 
+export type MessageKind = 'ABSENT' | 'FEES_DUE' | 'INVITE';
+export type MessageChannel = 'SMS' | 'WHATSAPP' | 'EMAIL';
+/** QUEUED waits for `sendAfter`; FAILED was refused or ran out of tries; CANCELLED was no longer needed. */
+export type MessageStatus = 'QUEUED' | 'SENT' | 'FAILED' | 'CANCELLED';
+
+/**
+ * One message to a parent or member of staff (the outbox and its history). The text is
+ * built from `kind` + `params` when it is sent, so an invite link is minted fresh at that
+ * moment and never stored.
+ */
+export interface MessageRow {
+  id: string;
+  kind: MessageKind;
+  channel: MessageChannel;
+  /** Phone number in +91… form, or an email address. */
+  to: string;
+  toName: string;
+  studentId: string;
+  userId: string;
+  /** What the message is about, e.g. `ABSENT:stu_x:2026-12-08`. Finds earlier messages for it. */
+  refKey: string;
+  params: Record<string, string> | null;
+  status: MessageStatus;
+  attempts: number | null;
+  sendAfter: string;
+  sentAt: string;
+  providerRef: string;
+  error: string;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface AuditRow {
   id: string;
   at: string;
@@ -261,6 +294,7 @@ export interface Tables {
   fee_concessions: FeeConcessionRow;
   fee_receipts: FeeReceiptRow;
   leave_requests: LeaveRow;
+  messages: MessageRow;
 }
 
 export type TableName = keyof Tables;
@@ -333,6 +367,12 @@ export const TABLES: SchemaSpec<Tables> = {
     id: 'string', kind: 'string', userId: 'string', studentId: 'string', fromDate: 'string',
     toDate: 'string', type: 'string', reason: 'string', status: 'string', requestedBy: 'string',
     requestedAt: 'string', decidedBy: 'string', decidedAt: 'string', decisionNote: 'string',
+  },
+  messages: {
+    id: 'string', kind: 'string', channel: 'string', to: 'string', toName: 'string',
+    studentId: 'string', userId: 'string', refKey: 'string', params: 'json', status: 'string',
+    attempts: 'number', sendAfter: 'string', sentAt: 'string', providerRef: 'string',
+    error: 'string', createdBy: 'string', createdAt: 'string', updatedAt: 'string',
   },
 };
 

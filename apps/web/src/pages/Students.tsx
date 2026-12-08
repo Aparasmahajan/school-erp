@@ -5,8 +5,10 @@ import { api } from '../lib/api';
 import { dateTime } from '../lib/format';
 import { pct } from '../lib/format';
 import { useAccess } from '../lib/session';
-import { formatInr } from '@school/core/browser';
-import type { ClassInfo, FeeAccount, Guardian, ParentLogin, StudentDetail, StudentListItem } from '../lib/types';
+import { formatInr, toE164 } from '@school/core/browser';
+import { sentText, useChannels } from '../lib/messages';
+import type { ClassInfo, FeeAccount, Guardian, MessageChannel, ParentLogin, SentTo, StudentDetail, StudentListItem } from '../lib/types';
+import { SendBy } from '../components/SendBy';
 import { Icon } from '../components/Icon';
 import { Avatar, CopyButton, Empty, Modal, Notice, Page, Spinner } from '../components/ui';
 
@@ -173,7 +175,8 @@ function Profile({ id, onClose, onEdit }: { id: string; onClose: () => void; onE
   const q = useQuery({ queryKey: ['student', id], queryFn: () => api<{ student: StudentDetail }>(`/api/students/${id}`) });
   const s = q.data?.student;
   const [loginFor, setLoginFor] = useState<{ guardian: Guardian; login?: ParentLogin; remove?: boolean } | null>(null);
-  const [loginDone, setLoginDone] = useState<{ name: string; email: string; url: string | null; linked: boolean } | null>(null);
+  const [loginDone, setLoginDone] = useState<{ name: string; email: string; url: string | null; linked: boolean; sent: SentTo | null } | null>(null);
+  const channels = useChannels();
   return (
     <aside className="narrow">
       <section className="card stack" aria-label="Student profile">
@@ -237,9 +240,15 @@ function Profile({ id, onClose, onEdit }: { id: string; onClose: () => void; onE
                 <Notice tone="ok">
                   {loginDone.url ? (
                     <>
-                      <p>
-                        Send this link to <strong>{loginDone.name}</strong> ({loginDone.email}). It lets them set a password and works for 7 days.
-                      </p>
+                      {loginDone.sent ? (
+                        <p>
+                          {sentText(loginDone.sent, channels.data?.[loginDone.sent.channel] === 'test')} It lets <strong>{loginDone.name}</strong> set a password for {loginDone.email} and works for 7 days. You can also copy it:
+                        </p>
+                      ) : (
+                        <p>
+                          Send this link to <strong>{loginDone.name}</strong> ({loginDone.email}). It lets them set a password and works for 7 days.
+                        </p>
+                      )}
                       <p className="tiny num" style={{ wordBreak: 'break-all', margin: '8px 0' }}>{loginDone.url}</p>
                       <CopyButton text={loginDone.url} />
                     </>
@@ -279,7 +288,7 @@ function Profile({ id, onClose, onEdit }: { id: string; onClose: () => void; onE
           onClose={() => setLoginFor(null)}
           onDone={(res) => {
             setLoginFor(null);
-            setLoginDone({ name: loginFor.guardian.name, email: res.email, url: res.inviteUrl, linked: res.linkedExisting });
+            setLoginDone({ name: loginFor.guardian.name, email: res.email, url: res.inviteUrl, linked: res.linkedExisting, sent: res.sent });
           }}
         />
       )}
@@ -290,7 +299,7 @@ function Profile({ id, onClose, onEdit }: { id: string; onClose: () => void; onE
           onClose={() => setLoginFor(null)}
           onDone={() => {
             setLoginFor(null);
-            setLoginDone({ name: loginFor.guardian.name, email: '', url: null, linked: false });
+            setLoginDone({ name: loginFor.guardian.name, email: '', url: null, linked: false, sent: null });
           }}
         />
       )}
@@ -332,6 +341,7 @@ interface LoginResult {
   status: string;
   linkedExisting: boolean;
   inviteUrl: string | null;
+  sent: SentTo | null;
 }
 
 function ParentLoginForm({
@@ -349,8 +359,12 @@ function ParentLoginForm({
 }) {
   const qc = useQueryClient();
   const [email, setEmail] = useState(login?.email ?? guardian.email);
+  const [sendBy, setSendBy] = useState<MessageChannel | ''>('');
+  const channels = useChannels();
+  const phone = toE164(guardian.phone) ? guardian.phone : '';
   const save = useMutation({
-    mutationFn: () => api<LoginResult>(`/api/guardians/${guardian.id}/login`, { method: 'POST', body: { email } }),
+    mutationFn: () =>
+      api<LoginResult>(`/api/guardians/${guardian.id}/login`, { method: 'POST', body: sendBy ? { email, sendBy } : { email } }),
     onSuccess: (res) => {
       void qc.invalidateQueries({ queryKey: ['student', student.id] });
       onDone(res);
@@ -368,6 +382,7 @@ function ParentLoginForm({
           <input className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required readOnly={!!login} autoComplete="off" />
           <span className="hint">If this email already has a login (for a brother or sister here, or a staff account), {student.firstName} is added to it.</span>
         </label>
+        <SendBy channels={channels.data} value={sendBy} onChange={setSendBy} to={{ EMAIL: email.trim(), SMS: phone, WHATSAPP: phone }} />
         <div className="modal-actions">
           <button type="button" className="btn" onClick={onClose}>Cancel</button>
           <button className="btn btn-primary" disabled={save.isPending || !email.trim()}>{save.isPending ? 'Saving…' : login ? 'Create a new link' : 'Give login'}</button>
