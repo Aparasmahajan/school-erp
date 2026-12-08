@@ -10,4 +10,5 @@ export * from './dates';
 export * from './util';
 export * from './schemas';
 export * from './settings';
+export * from './studentImport';
 export * from './telemetry';

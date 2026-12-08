@@ -14,6 +14,7 @@ import { Settings } from './pages/Settings';
 import { Staff } from './pages/Staff';
 import { StaffAttendance } from './pages/StaffAttendance';
 import { Students } from './pages/Students';
+import { StudentImport } from './pages/StudentImport';
 import { Zones } from './pages/Zones';
 
 // The Windows app serves files from disk, where only index.html exists, so it uses
@@ -35,6 +36,7 @@ export function App() {
         >
           <Route index element={<Dashboard />} />
           <Route path="students" element={<Students />} />
+          <Route path="students/import" element={<StudentImport />} />
           <Route path="attendance" element={<Attendance />} />
           <Route path="classes" element={<Classes />} />
           <Route path="check-in" element={<CheckIn />} />

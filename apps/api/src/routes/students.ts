@@ -3,8 +3,10 @@ import {
   attendanceStats,
   createStudentInput,
   emptyStats,
+  importStudentsInput,
   maskPhone,
   newId,
+  todayIn,
   updateStudentInput,
   type GuardianRow,
   type StudentRow,
@@ -13,6 +15,7 @@ import {
 import { audit, getSettings, guard, sectionLabels, type AppEnv, type Deps } from '../context';
 import { HttpError, badRequest, conflict, notFound } from '../lib/errors';
 import { readBody } from '../lib/http';
+import { checkImport } from '../lib/studentImport';
 import type { Store } from '../store';
 
 const studentTarget = (s: Pick<StudentRow, 'id' | 'sectionId'>): Target => ({
@@ -186,6 +189,81 @@ export function studentsRoutes({ store, config }: Deps) {
 
     await audit(store, { actorId: g.actor.userId, action: 'student.create', entity: 'student', entityId: student.id, before: null, after: { ...student, guardians: body.guardians.length } });
     return c.json({ id: student.id }, 201);
+  });
+
+  /**
+   * Bulk import from a file. `dryRun: true` only checks and reports each row. A real run
+   * re-checks everything under the lock and saves ALL rows or NONE: the office fixes the
+   * file (or leaves out the rows with problems) and sends it again.
+   */
+  r.post('/import', async (c) => {
+    const g = guard(c);
+    if (!g.has('students.edit')) throw new HttpError(403, "You can't add students.");
+    const body = await readBody(c, importStudentsInput);
+
+    const check = async () => {
+      const [students, sections, classes, settings] = await Promise.all([
+        store.all('students'),
+        store.all('sections'),
+        store.all('classes'),
+        getSettings(store, config),
+      ]);
+      const labels = sectionLabels(sections, classes);
+      const className = new Map(classes.map((cl) => [cl.id, cl.name]));
+      const ctx = {
+        sections: sections.map((s) => ({ id: s.id, name: s.name, className: className.get(s.classId) ?? '', label: labels.get(s.id) ?? '' })),
+        existing: students,
+        canAdd: (sectionId: string) => g.can('students.edit', { kind: 'student', studentId: '', sectionId }),
+      };
+      return checkImport(body.rows, ctx, todayIn(settings.timezone));
+    };
+
+    const summary = (rows: { errors: string[] }[], imported: number) => ({
+      dryRun: body.dryRun,
+      total: rows.length,
+      ready: rows.filter((r) => r.errors.length === 0).length,
+      problems: rows.filter((r) => r.errors.length > 0).length,
+      imported,
+    });
+
+    if (body.dryRun) {
+      const { rows } = await check();
+      return c.json({ ...summary(rows, 0), rows });
+    }
+
+    const result = await store.exclusive(async () => {
+      const { rows, inputs } = await check();
+      if (inputs.some((i) => i === null)) {
+        throw new HttpError(422, 'Nothing was imported: some rows have problems. Fix them or leave them out, then try again.', {
+          ...summary(rows, 0),
+          rows,
+        });
+      }
+      const now = new Date().toISOString();
+      const students: StudentRow[] = [];
+      const guardians: GuardianRow[] = [];
+      for (const input of inputs) {
+        const { guardians: gs, ...fields } = input!;
+        const row: StudentRow = { ...fields, id: newId('stu'), status: 'ACTIVE', createdAt: now, createdBy: g.actor.userId };
+        students.push(row);
+        for (const gd of withOnePrimary(gs)) guardians.push({ ...gd, id: newId('grd'), studentId: row.id, userId: '' });
+      }
+      // One append per table, however many rows: a few hundred single inserts would hit
+      // the Sheets quota.
+      await store.insert('students', students);
+      if (guardians.length) await store.insert('guardians', guardians);
+      return { rows, students, guardians: guardians.length };
+    });
+
+    await audit(store, {
+      actorId: g.actor.userId,
+      action: 'student.import',
+      entity: 'student',
+      entityId: '',
+      before: null,
+      after: { created: result.students.length, guardians: result.guardians, studentIds: result.students.map((s) => s.id) },
+    });
+    return c.json({ ...summary(result.rows, result.students.length), rows: result.rows }, 201);
   });
 
   r.patch('/:id', async (c) => {

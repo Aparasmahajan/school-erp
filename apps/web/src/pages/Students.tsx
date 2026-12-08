@@ -1,6 +1,6 @@
 import { useDeferredValue, useMemo, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../lib/api';
 import { pct } from '../lib/format';
 import type { ClassInfo, Guardian, StudentDetail, StudentListItem } from '../lib/types';
@@ -50,9 +50,14 @@ export function Students() {
       title="Students"
       actions={
         editable.length > 0 && (
-          <button type="button" className="btn btn-primary" onClick={() => setEditing('new')}>
-            <Icon name="plus" size={18} /> Add student
-          </button>
+          <div className="row-center">
+            <Link className="btn" to="/students/import">
+              <Icon name="upload" size={18} /> Import
+            </Link>
+            <button type="button" className="btn btn-primary" onClick={() => setEditing('new')}>
+              <Icon name="plus" size={18} /> Add student
+            </button>
+          </div>
         )
       }
     >

@@ -30,7 +30,7 @@ async function allPresent(token: string, sectionId: string, date = today) {
 describe('old ERP #4: routes without a login check', () => {
   const routes: [string, string][] = [
     ['GET', '/api/me'], ['GET', '/api/dashboard'], ['GET', '/api/students'], ['GET', '/api/students/x'],
-    ['POST', '/api/students'], ['PATCH', '/api/students/x'], ['GET', '/api/attendance?sectionId=x'],
+    ['POST', '/api/students'], ['POST', '/api/students/import'], ['PATCH', '/api/students/x'], ['GET', '/api/attendance?sectionId=x'],
     ['PUT', '/api/attendance'], ['GET', '/api/attendance/summary'], ['GET', '/api/classes'], ['POST', '/api/classes'],
     ['GET', '/api/staff'], ['POST', '/api/staff'], ['PATCH', '/api/staff/x'], ['GET', '/api/roles'], ['PUT', '/api/roles'],
     ['GET', '/api/zones'], ['POST', '/api/zones'], ['GET', '/api/staff-attendance'], ['GET', '/api/staff-attendance/me'],

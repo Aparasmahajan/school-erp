@@ -3,6 +3,7 @@ import { CAPABILITY_IDS } from './capabilities';
 import { REACHES } from './reach';
 import { ROLE_KEYS } from './roles';
 import { isIsoDate } from './dates';
+import { IMPORT_FIELD_KEYS, IMPORT_MAX_ROWS } from './studentImport';
 
 /**
  * Request bodies. Every schema is STRICT: an unknown field (say `actorId` or `markedBy`)
@@ -75,6 +76,24 @@ export const updateStudentInput = z.strictObject({
   rollNo: studentFields.rollNo.optional(),
   status: z.enum(['ACTIVE', 'LEFT']).optional(),
   guardians: z.array(guardianInput).max(4).optional(),
+});
+
+/**
+ * Bulk import. Values are raw text from the file; the server normalises and checks each
+ * row (dates, gender, section) and reports problems per row instead of failing on the first.
+ * `dryRun` checks without saving; a real run saves all rows or none.
+ */
+export const importStudentsInput = z.strictObject({
+  dryRun: z.boolean(),
+  rows: z
+    .array(
+      z.strictObject({
+        line: z.number().int().min(1).max(1_000_000),
+        values: z.partialRecord(z.enum(IMPORT_FIELD_KEYS), z.string().max(200)),
+      })
+    )
+    .min(1, 'The file has no student rows.')
+    .max(IMPORT_MAX_ROWS, `Import at most ${IMPORT_MAX_ROWS} students at a time; split the file (one per class works well).`),
 });
 
 // ── staff ──
@@ -168,5 +187,6 @@ export const settingsInput = z.strictObject({
 });
 
 export type CreateStudentInput = z.infer<typeof createStudentInput>;
+export type ImportStudentsInput = z.infer<typeof importStudentsInput>;
 export type UpdateStudentInput = z.infer<typeof updateStudentInput>;
 export type SettingsInput = z.infer<typeof settingsInput>;

@@ -17,3 +17,4 @@ export * from './geo';
 export * from './dates';
 export * from './util';
 export * from './settings';
+export * from './studentImport';

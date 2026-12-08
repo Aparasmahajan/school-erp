@@ -5,8 +5,10 @@ tables to `tables.ts` (new columns at the end only), and routes guarded the same
 
 ## Next
 
-1. **Bulk import students** from a Google Sheet or CSV (schools start with hundreds), with
-   a preview and per-row errors.
+1. ~~Bulk import students~~ **Built**: Students → Import (`/students/import`,
+   `POST /api/students/import`). CSV file or cells pasted from Google Sheets/Excel, column
+   matching, a dry-run check with per-row problems, all-or-nothing save (up to 1,000 rows),
+   one audit entry. Not yet: reading a Google Sheet by link, or .xlsx files directly.
 2. **Fees**: fee heads, term dues, collection counter with receipts (designed on the
    canvas), day book, overdue list, concessions behind a sensitive capability.
 3. **Leave**: staff and student leave requests with approval; approved student leave
