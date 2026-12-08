@@ -1,11 +1,11 @@
 import { Hono } from 'hono';
-import { emptyInput, maskPhone, newId, parentLoginInput, type StudentRow, type Target, type UserRow } from '@school/core';
+import { STAFF_ROLE_KEYS, emptyInput, maskPhone, newId, parentLoginInput, sendResetInput, type StudentRow, type Target, type UserRow } from '@school/core';
 import { signInvite } from '../auth/tokens';
 import { SCHOOL, activeRolesOf, audit, getSettings, guard, type AppEnv, type Deps } from '../context';
-import { badRequest, conflict, notFound } from '../lib/errors';
+import { badRequest, conflict, forbidden, notFound } from '../lib/errors';
 import { readBody } from '../lib/http';
 import { endParentRoleIfUnlinked } from '../lib/parentLogins';
-import { CHANNEL_LABEL, queueInvite } from '../notify/notifier';
+import { CHANNEL_LABEL, queueInvite, queueReset } from '../notify/notifier';
 
 const studentTarget = (s: Pick<StudentRow, 'id' | 'sectionId'>): Target => ({ kind: 'student', studentId: s.id, sectionId: s.sectionId });
 
@@ -15,6 +15,7 @@ const studentTarget = (s: Pick<StudentRow, 'id' | 'sectionId'>): Target => ({ ki
  *
  *   POST /:id/login          give the guardian a login (or a fresh invite link)
  *   POST /:id/login/remove   take it away; the PARENT role ends with the last link
+ *   POST /:id/login/reset    send a password reset link to the login's own email/phone
  *
  * The same email on two guardian rows (one parent, two children at the school) is one login.
  */
@@ -77,6 +78,7 @@ export function guardiansRoutes({ store, config, notifier }: Deps) {
           createdAt: now,
           createdBy: g.actor.userId,
           lastLoginAt: '',
+          sessionVersion: 0,
         } satisfies UserRow;
         await store.insert('users', [user]);
       }
@@ -137,6 +139,43 @@ export function guardiansRoutes({ store, config, notifier }: Deps) {
       after: { studentId: result.s.id, roleEnded: result.roleEnded },
     });
     return c.json({ ok: true });
+  });
+
+  r.post('/:id/login/reset', async (c) => {
+    const g = guard(c);
+    g.require('parents.manage', SCHOOL, "You can't send parents a reset link.");
+    const { sendBy } = await readBody(c, sendResetInput);
+    if (!notifier.has(sendBy)) throw conflict(`${CHANNEL_LABEL[sendBy]} is not set up on this server.`);
+    const { schoolName } = await getSettings(store, config);
+
+    const result = await store.exclusive(async () => {
+      const { gd, s } = await load(c, c.req.param('id'));
+      const [users, userRoles] = await Promise.all([store.all('users'), store.all('user_roles')]);
+      const user = gd.userId ? users.find((u) => u.id === gd.userId) : undefined;
+      if (!user) throw conflict(`${gd.name} has no parent login.`);
+      // A teacher who is also a parent is reset by whoever manages staff, not from here.
+      if (activeRolesOf(userRoles, user.id).some((r) => STAFF_ROLE_KEYS.includes(r))) {
+        throw forbidden(`${user.email} is also a staff login. Send the reset link from the Staff page.`);
+      }
+      if (user.status !== 'ACTIVE' || !user.passwordHash) throw conflict(`${gd.name} hasn't set a password yet. Send a new invite instead.`);
+      const where = notifier.resetAddress(user, sendBy);
+      if (!where) throw badRequest(`${gd.name}'s login has no phone number a message can go to.`);
+      const sent = await queueReset(store, { user, ...where, schoolName, actorId: g.actor.userId, now: new Date() });
+      if (!sent) throw conflict(`A reset link went to ${gd.name} a few minutes ago. Ask them to check their messages.`);
+      return { gd, s, user, sent };
+    });
+
+    await audit(store, {
+      actorId: g.actor.userId,
+      action: 'parent.reset_sent',
+      entity: 'guardian',
+      entityId: result.gd.id,
+      before: null,
+      after: { studentId: result.s.id, userId: result.user.id, kind: 'RESET', channel: result.sent.channel },
+    });
+    notifier.poke();
+    const { channel, to } = result.sent;
+    return c.json({ sent: { channel, to: channel === 'EMAIL' ? to : maskPhone(to) } });
   });
 
   return r;

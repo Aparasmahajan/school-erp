@@ -4,6 +4,7 @@ import {
   createStaffInput,
   maskPhone,
   newId,
+  sendResetInput,
   staffInviteInput,
   updateStaffInput,
   type MessageChannel,
@@ -15,7 +16,7 @@ import { signInvite } from '../auth/tokens';
 import { SCHOOL, activeRolesOf, audit, getSettings, guard, publicUser, sectionLabels, type AppEnv, type Deps } from '../context';
 import { HttpError, badRequest, conflict, forbidden, notFound } from '../lib/errors';
 import { readBody } from '../lib/http';
-import { CHANNEL_LABEL, queueInvite } from '../notify/notifier';
+import { CHANNEL_LABEL, queueInvite, queueReset } from '../notify/notifier';
 
 export function staffRoutes({ store, config, notifier }: Deps) {
   const r = new Hono<AppEnv>();
@@ -86,6 +87,7 @@ export function staffRoutes({ store, config, notifier }: Deps) {
         createdAt: now,
         createdBy: g.actor.userId,
         lastLoginAt: '',
+        sessionVersion: 0,
       };
       await store.insert('users', [row]);
       await store.insert(
@@ -197,6 +199,36 @@ export function staffRoutes({ store, config, notifier }: Deps) {
       notifier.poke();
     }
     return c.json({ inviteUrl: await inviteUrl(target.id), sent: sentView(sent) });
+  });
+
+  /**
+   * Send a password reset link to the person's own email or phone. Nobody else ever sees
+   * the link: whoever sends it can't use it to sign in as them.
+   */
+  r.post('/:id/reset', async (c) => {
+    const g = guard(c);
+    g.require('staff.manage', SCHOOL, "You can't send reset links.");
+    const { sendBy } = await readBody(c, sendResetInput);
+    if (!notifier.has(sendBy)) throw conflict(`${CHANNEL_LABEL[sendBy]} is not set up on this server.`);
+    const { schoolName } = await getSettings(store, config);
+    const { target, sent } = await store.exclusive(async () => {
+      const [users, userRoles] = await Promise.all([store.all('users'), store.all('user_roles')]);
+      const target = users.find((u) => u.id === c.req.param('id'));
+      if (!target) throw notFound('No such staff member.');
+      if (target.id === g.actor.userId) throw badRequest('Change your own password from your account page.');
+      if (activeRolesOf(userRoles, target.id).includes('PRINCIPAL') && !g.can('roles.manage', SCHOOL)) {
+        throw forbidden('Only someone who can change roles and access can send a Principal a reset link.');
+      }
+      if (target.status !== 'ACTIVE' || !target.passwordHash) throw conflict(`${target.name} has no active login. Send an invite instead.`);
+      const where = notifier.resetAddress(target, sendBy);
+      if (!where) throw badRequest(`${target.name} has no phone number a message can go to.`);
+      const sent = await queueReset(store, { user: target, ...where, schoolName, actorId: g.actor.userId, now: new Date() });
+      if (!sent) throw conflict(`A reset link went to ${target.name} a few minutes ago. Ask them to check their messages.`);
+      return { target, sent };
+    });
+    await audit(store, { actorId: g.actor.userId, action: 'staff.reset_sent', entity: 'user', entityId: target.id, before: null, after: { kind: 'RESET', channel: sent.channel } });
+    notifier.poke();
+    return c.json({ sent: sentView(sent) });
   });
 
   return r;

@@ -47,8 +47,8 @@ privacy allow-list and why schools never touch the central sheet: `CONTROL_CONSO
 1. `app.ts`: security headers (CSP, frame-ancestors none), CORS for the Windows app's origins.
 2. Deny-by-default middleware: unless `METHOD /path` is in `PUBLIC_ROUTES`, `authenticate()` runs.
 3. `authenticate()`: token from `Authorization: Bearer` or the `sess` cookie → verify (HS256,
-   audience `school-erp:session`) → load the user → must be `ACTIVE` and its password
-   fingerprint must match → for cookie writes, require JSON and a same-site `Origin` →
+   audience `school-erp:session`) → load the user → must be `ACTIVE`, its password
+   fingerprint must match and its session version must match → for cookie writes, require JSON and a same-site `Origin` →
    build the `Actor` (roles, class-teacher sections, taught sections, linked children) and
    load the grants matrix.
 4. Route: `readBody(c, schema)` (strict zod schema, 415 for non-JSON) → `guard(c).require(cap, target)`
@@ -126,9 +126,20 @@ Routes, permissions, the web app and the Windows app don't change.
   Windows app: the same token as a Bearer header, kept in the app's local storage (move to
   the OS keychain later).
 - Invites: 7 days, separate audience, refused once a password is set.
-- **Known limitation**: signing out deletes the cookie but doesn't revoke the token; a copied
-  token stays valid until it expires. Changing the password or suspending the account does
-  revoke it.
+- Password reset: "Forgot your password?" (`POST /api/auth/forgot`) answers the same for any
+  email, before looking it up, and queues a link to the account's own email (else phone)
+  through the outbox. Limits: 5 per email per hour, 60 per 15 minutes for the server, and
+  one message per account per 5 minutes. The link (audience `school-erp:reset`) lasts 1 hour
+  and carries the password fingerprint, so it works once. The office can send the same link
+  (`POST /api/staff/:id/reset`, `/api/guardians/:id/login/reset`); it is never shown to them.
+  Only someone with `roles.manage` can send one to a principal; staff logins that are also
+  parents are reset from Staff.
+- Changing your password (`POST /api/auth/password`, needs the current one) ends every other
+  session and re-issues this one. "Sign out everywhere" raises `users.sessionVersion`, which
+  every session carries as `sv`; all of them end, this one included.
+- **Known limitation**: signing out on one device deletes the cookie but doesn't revoke that
+  token; a copied token stays valid until it expires. "Sign out everywhere", changing the
+  password or suspending the account does revoke it.
 
 ## Deployment (v1)
 

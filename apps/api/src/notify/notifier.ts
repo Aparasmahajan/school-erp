@@ -11,7 +11,7 @@ import {
   type StudentRow,
   type UserRow,
 } from '@school/core';
-import { signInvite } from '../auth/tokens';
+import { RESET_TTL_MINUTES, signInvite, signReset } from '../auth/tokens';
 import type { Config } from '../config';
 import { getSettings } from '../context';
 import type { Store } from '../store';
@@ -83,6 +83,18 @@ export class Notifier {
 
   phone(raw: string): string | null {
     return toE164(raw, this.config.notify.countryCode);
+  }
+
+  /** Where a reset link for this person can go: their email first, then their phone. */
+  resetAddress(user: Pick<UserRow, 'email' | 'phone'>, only?: MessageChannel): { channel: MessageChannel; to: string } | null {
+    const phone = this.phone(user.phone);
+    const options: { channel: MessageChannel; to: string | null }[] = [
+      { channel: 'EMAIL', to: user.email || null },
+      { channel: 'SMS', to: phone },
+      { channel: 'WHATSAPP', to: phone },
+    ];
+    const pick = options.find((o) => (!only || o.channel === only) && o.to && this.has(o.channel));
+    return pick ? { channel: pick.channel, to: pick.to! } : null;
   }
 
   /** Send due messages every `intervalMs` (30 s by default) until stopped. */
@@ -179,6 +191,16 @@ export class Notifier {
       const user = ctx.users.find((u) => u.id === m.userId);
       if (!user || user.status !== 'INVITED' || user.passwordHash) return cancel('They have already set a password.');
       params.link = `${this.config.publicUrl}/accept-invite?token=${encodeURIComponent(await signInvite(user.id, this.config.sessionSecret))}`;
+    }
+    if (m.kind === 'RESET') {
+      const user = ctx.users.find((u) => u.id === m.userId);
+      if (!user || user.status !== 'ACTIVE' || !user.passwordHash) return cancel('This account is not active.');
+      // Only ever to the person's own address as it is now, not one it was changed from.
+      const own = m.channel === 'EMAIL' ? m.to.toLowerCase() === user.email.toLowerCase() : m.to === this.phone(user.phone);
+      if (!own) return cancel('Their email or phone number has changed since this was asked for.');
+      if (now.getTime() - Date.parse(m.createdAt) > RESET_TTL_MINUTES * 60_000) return cancel('Asked for over an hour ago. Ask for a new link.');
+      // Made now, not stored: the message log never holds a working link.
+      params.link = `${this.config.publicUrl}/reset-password?token=${encodeURIComponent(await signReset(user, this.config.sessionSecret))}`;
     }
 
     const attempts = (m.attempts ?? 0) + 1;
@@ -342,6 +364,42 @@ export async function queueInvite(
     studentId: a.studentId,
     refKey,
     params: { name: a.toName, school: a.schoolName },
+    sendAfter: nowIso,
+    createdBy: a.actorId,
+    createdAt: nowIso,
+  });
+  await store.insert('messages', [row]);
+  return row;
+}
+
+/** How long after one reset message another can be asked for the same person. */
+export const RESET_GAP_MINUTES = 5;
+
+/**
+ * Queue a password reset link to the person's own email or phone, unless one was asked for
+ * in the last few minutes (returns null then: a stranger typing someone's email can't flood
+ * them). The link itself is made when the message is sent. Call inside `store.exclusive`.
+ */
+export async function queueReset(
+  store: Store,
+  a: { user: UserRow; channel: MessageChannel; to: string; schoolName: string; actorId: string; now: Date }
+): Promise<MessageRow | null> {
+  const nowIso = a.now.toISOString();
+  const refKey = `RESET:${a.user.id}`;
+  const recent = new Date(a.now.getTime() - RESET_GAP_MINUTES * 60_000).toISOString();
+  const earlier = (await store.all('messages')).filter((m) => m.refKey === refKey);
+  if (earlier.some((m) => m.createdAt > recent && m.status !== 'CANCELLED' && m.status !== 'FAILED')) return null;
+  for (const m of earlier) {
+    if (m.status === 'QUEUED') await store.update('messages', m.id, { status: 'CANCELLED', error: 'Replaced by a newer reset link.', updatedAt: nowIso });
+  }
+  const row = newMessage({
+    kind: 'RESET',
+    channel: a.channel,
+    to: a.to,
+    toName: a.user.name,
+    userId: a.user.id,
+    refKey,
+    params: { name: a.user.name, school: a.schoolName },
     sendAfter: nowIso,
     createdBy: a.actorId,
     createdAt: nowIso,

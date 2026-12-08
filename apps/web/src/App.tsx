@@ -4,12 +4,15 @@ import { Page } from './components/ui';
 import { IS_DESKTOP } from './lib/api';
 import { RequireAuth, isStaff, useMe } from './lib/session';
 import { AcceptInvite } from './pages/AcceptInvite';
+import { Account } from './pages/Account';
 import { Attendance } from './pages/Attendance';
 import { CheckIn } from './pages/CheckIn';
 import { Classes } from './pages/Classes';
 import { Dashboard } from './pages/Dashboard';
 import { Family } from './pages/Family';
+import { ForgotPassword } from './pages/ForgotPassword';
 import { Login } from './pages/Login';
+import { ResetPassword } from './pages/ResetPassword';
 import { Roles } from './pages/Roles';
 import { Messages } from './pages/Messages';
 import { Settings } from './pages/Settings';
@@ -40,6 +43,8 @@ export function App() {
       <Routes>
         <Route path="/login" element={<Login />} />
         <Route path="/accept-invite" element={<AcceptInvite />} />
+        <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/reset-password" element={<ResetPassword />} />
         <Route
           element={
             <RequireAuth>
@@ -65,6 +70,7 @@ export function App() {
           <Route path="roles" element={<Roles />} />
           <Route path="settings" element={<Settings />} />
           <Route path="messages" element={<Messages />} />
+          <Route path="account" element={<Account />} />
           <Route
             path="*"
             element={

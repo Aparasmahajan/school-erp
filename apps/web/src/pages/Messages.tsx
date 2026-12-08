@@ -8,7 +8,7 @@ import type { ChannelStates, MessageChannel, MessageItem, MessageKind, MessageLo
 import { Icon } from '../components/Icon';
 import { Empty, Notice, Page, Spinner } from '../components/ui';
 
-const KIND_LABEL: Record<MessageKind, string> = { ABSENT: 'Absence', FEES_DUE: 'Fee reminder', INVITE: 'Login link' };
+const KIND_LABEL: Record<MessageKind, string> = { ABSENT: 'Absence', FEES_DUE: 'Fee reminder', INVITE: 'Login link', RESET: 'Password reset' };
 const STATUS_LABEL: Record<MessageStatus, string> = { QUEUED: 'Waiting', SENT: 'Sent', FAILED: 'Failed', CANCELLED: 'Not sent' };
 const FILTERS: (MessageStatus | '')[] = ['', 'QUEUED', 'SENT', 'FAILED', 'CANCELLED'];
 

@@ -7,6 +7,7 @@ import { sentText, useChannels } from '../lib/messages';
 import { useMe } from '../lib/session';
 import type { MessageChannel, SentTo, StaffMember } from '../lib/types';
 import { SendBy } from '../components/SendBy';
+import { SendReset } from '../components/SendReset';
 import { Icon } from '../components/Icon';
 import { Avatar, CopyButton, Empty, Modal, Notice, Page, Spinner } from '../components/ui';
 
@@ -25,6 +26,7 @@ export function Staff() {
   const [editing, setEditing] = useState<StaffMember | 'new' | null>(null);
   const [link, setLink] = useState<InviteLink | null>(null);
   const [reinviting, setReinviting] = useState<StaffMember | null>(null);
+  const [resetting, setResetting] = useState<StaffMember | null>(null);
   const channels = useChannels();
 
   return (
@@ -100,6 +102,9 @@ export function Staff() {
                         {s.status === 'INVITED' && (
                           <button type="button" className="btn btn-ghost" onClick={() => { setLink(null); setReinviting(s); }}>New link</button>
                         )}
+                        {s.status === 'ACTIVE' && s.id !== me?.user.id && (!s.roles.includes('PRINCIPAL') || q.data.canManagePrincipal) && (
+                          <button type="button" className="btn btn-ghost" onClick={() => setResetting(s)}>Reset password</button>
+                        )}
                       </td>
                     )}
                   </tr>
@@ -121,6 +126,9 @@ export function Staff() {
             void qc.invalidateQueries({ queryKey: ['staff'] });
           }}
         />
+      )}
+      {resetting && (
+        <SendReset name={resetting.name} email={resetting.email} phone={resetting.phone} path={`/api/staff/${resetting.id}/reset`} onClose={() => setResetting(null)} />
       )}
       {reinviting && (
         <Reinvite

@@ -336,7 +336,7 @@ export type MessageChannel = 'SMS' | 'WHATSAPP' | 'EMAIL';
 /** on = sends for real; test = printed in the server's console (demo); off = not set up. */
 export type ChannelStates = Record<MessageChannel, 'on' | 'test' | 'off'>;
 export type MessageStatus = 'QUEUED' | 'SENT' | 'FAILED' | 'CANCELLED';
-export type MessageKind = 'ABSENT' | 'FEES_DUE' | 'INVITE';
+export type MessageKind = 'ABSENT' | 'FEES_DUE' | 'INVITE' | 'RESET';
 
 export interface MessageItem {
   id: string;

@@ -39,7 +39,12 @@ tables to `tables.ts` (new columns at the end only), and routes guarded the same
    a message log with resend/stop (`messages.view`). See `NOTIFICATIONS.md`. Not yet:
    delivery reports, short invite links, other languages or school-edited wording, parents
    choosing their channel or opting out.
-6. **Password reset** and "sign out everywhere".
+6. ~~Password reset~~ **Built**: "Forgot your password?" on the sign-in page sends a one-hour,
+   one-time link to the account's own email or phone; the office can send the same link from
+   Staff or a student's guardian without ever seeing it. "My account" (click your name) has
+   change password (other devices are signed out) and "sign out everywhere". Not yet: an
+   admin command on the server for a school with no email or SMS set up, a list of signed-in
+   devices, two-step sign-in.
 
 ## Then
 

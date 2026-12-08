@@ -38,6 +38,8 @@ export interface UserRow {
   createdAt: string;
   createdBy: string;
   lastLoginAt: string;
+  /** Raised by "sign out everywhere": sessions carrying an older number stop working. Empty = 0. */
+  sessionVersion: number;
 }
 
 export interface UserRoleRow {
@@ -231,7 +233,7 @@ export interface LeaveRow {
   decisionNote: string;
 }
 
-export type MessageKind = 'ABSENT' | 'FEES_DUE' | 'INVITE';
+export type MessageKind = 'ABSENT' | 'FEES_DUE' | 'INVITE' | 'RESET';
 export type MessageChannel = 'SMS' | 'WHATSAPP' | 'EMAIL';
 /** QUEUED waits for `sendAfter`; FAILED was refused or ran out of tries; CANCELLED was no longer needed. */
 export type MessageStatus = 'QUEUED' | 'SENT' | 'FAILED' | 'CANCELLED';
@@ -310,6 +312,7 @@ export const TABLES: SchemaSpec<Tables> = {
   users: {
     id: 'string', email: 'string', name: 'string', phone: 'string', passwordHash: 'string',
     status: 'string', createdAt: 'string', createdBy: 'string', lastLoginAt: 'string',
+    sessionVersion: 'number',
   },
   user_roles: {
     id: 'string', userId: 'string', role: 'string', validFrom: 'string', validTo: 'string',

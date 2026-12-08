@@ -19,6 +19,9 @@ export const PUBLIC_ROUTES = new Set([
   'POST /api/auth/logout',
   'GET /api/auth/invite',
   'POST /api/auth/accept-invite',
+  'POST /api/auth/forgot',
+  'GET /api/auth/reset',
+  'POST /api/auth/reset',
 ]);
 
 const MUTATING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
@@ -45,10 +48,16 @@ export function authenticate({ store, config }: Deps): MiddlewareHandler<AppEnv>
     const claims = await verifySession(token, config.sessionSecret);
     if (!claims) throw new HttpError(401, SESSION_ENDED);
 
-    // Re-checked on EVERY request: suspending someone or changing their password takes
-    // effect immediately, not when their token expires.
+    // Re-checked on EVERY request: suspending someone, changing their password or signing
+    // out everywhere takes effect immediately, not when their token expires.
     const user = (await store.all('users')).find((u) => u.id === claims.userId);
-    if (!user || user.status !== 'ACTIVE' || !user.passwordHash || passwordVersion(user.passwordHash) !== claims.pv) {
+    if (
+      !user ||
+      user.status !== 'ACTIVE' ||
+      !user.passwordHash ||
+      passwordVersion(user.passwordHash) !== claims.pv ||
+      (user.sessionVersion ?? 0) !== claims.sv
+    ) {
       throw new HttpError(401, SESSION_ENDED);
     }
 

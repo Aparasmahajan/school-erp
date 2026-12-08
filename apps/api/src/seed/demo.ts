@@ -79,7 +79,7 @@ export async function seedDemo(store: Store): Promise<void> {
   ];
   const users: UserRow[] = staffSpec.map(([name, email]) => ({
     id: newId('usr'), email, name, phone: `+91 98${rand.digits(8)}`, passwordHash, status: 'ACTIVE',
-    createdAt: now, createdBy: 'demo', lastLoginAt: '',
+    createdAt: now, createdBy: 'demo', lastLoginAt: '', sessionVersion: 0,
   }));
   const byEmail = new Map(users.map((u) => [u.email, u]));
   const userRoles: UserRoleRow[] = staffSpec.flatMap(([, email, roles]) =>
@@ -153,7 +153,7 @@ export async function seedDemo(store: Store): Promise<void> {
   const parentGuardian = guardians.find((g) => g.studentId === elder.id)!;
   const parent: UserRow = {
     id: newId('usr'), email: 'parent@demo.school', name: parentGuardian.name, phone: parentGuardian.phone, passwordHash,
-    status: 'ACTIVE', createdAt: now, createdBy: 'demo', lastLoginAt: '',
+    status: 'ACTIVE', createdAt: now, createdBy: 'demo', lastLoginAt: '', sessionVersion: 0,
   };
   await store.insert('users', [parent]);
   await store.insert('user_roles', [{ id: newId('ur'), userId: parent.id, role: 'PARENT', validFrom: now, validTo: '', assignedBy: 'demo', assignedAt: now }]);

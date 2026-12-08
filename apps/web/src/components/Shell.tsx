@@ -134,11 +134,13 @@ export function Shell() {
         </div>
 
         <div className="me">
-          <Avatar name={me.user.name} />
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <p className="small strong">{me.user.name}</p>
-            <p className="tiny muted">{me.roles.map(roleLabel).join(', ') || 'No role yet'}</p>
-          </div>
+          <NavLink to="/account" className="me-link" onClick={() => setOpen(false)} title="My account: password and sign-in">
+            <Avatar name={me.user.name} />
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <p className="small strong">{me.user.name}</p>
+              <p className="tiny muted">{me.roles.map(roleLabel).join(', ') || 'No role yet'}</p>
+            </div>
+          </NavLink>
           <button type="button" className="btn btn-ghost btn-icon" onClick={signOut}>
             <Icon name="logout" label="Sign out" />
           </button>

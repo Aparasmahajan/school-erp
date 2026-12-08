@@ -24,9 +24,23 @@ export const loginInput = z.strictObject({
   password: z.string().min(1).max(200),
 });
 
+const newPassword = z.string().min(8, 'Use at least 8 characters.').max(200);
+
 export const acceptInviteInput = z.strictObject({
   token: z.string().min(10).max(4000),
-  password: z.string().min(8, 'Use at least 8 characters.').max(200),
+  password: newPassword,
+});
+
+/** Same shape as accepting an invite: the token from the reset link and the new password. */
+export const resetPasswordInput = acceptInviteInput;
+
+export const forgotPasswordInput = z.strictObject({
+  email: z.string().trim().min(3).max(200),
+});
+
+export const changePasswordInput = z.strictObject({
+  currentPassword: z.string().min(1).max(200),
+  newPassword,
 });
 
 // ── attendance ──
@@ -117,6 +131,9 @@ export const createStaffInput = z.strictObject({
 });
 
 export const staffInviteInput = z.strictObject({ sendBy });
+
+/** A reset link always goes to the person's own email or phone; nobody else sees it. */
+export const sendResetInput = z.strictObject({ sendBy: z.enum(['EMAIL', 'SMS', 'WHATSAPP']) });
 
 export const updateStaffInput = z.strictObject({
   name: required(120, 'Name').optional(),

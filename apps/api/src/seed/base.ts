@@ -58,6 +58,7 @@ export async function seedBase(
       createdAt: now,
       createdBy: 'setup',
       lastLoginAt: '',
+      sessionVersion: 0,
     },
   ]);
   await store.insert('user_roles', [

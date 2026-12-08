@@ -34,6 +34,12 @@ export const TEMPLATES: Record<MessageKind, Template> = {
     subject: 'Your login for {{2}}',
     text: 'Dear {{1}}, {{2}} has made you a login for its school app. Set your password within 7 days: {{3}}',
   },
+  RESET: {
+    whatsapp: 'school_password_reset',
+    keys: ['name', 'school', 'link'],
+    subject: 'Reset your password for {{2}}',
+    text: 'Dear {{1}}, use this link within 1 hour to set a new password for the {{2}} school app: {{3}} If you did not ask for this, ignore this message.',
+  },
 };
 
 export interface Rendered {

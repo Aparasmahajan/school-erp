@@ -91,8 +91,18 @@ Register exactly these texts; the variables are filled in order. On DLT each `{{
 
 1 the person's name · 2 school · 3 the link (about 250 characters, so this SMS is 3 parts)
 
+**Password reset**, `school_password_reset` (Utility; WhatsApp may ask for Authentication)
+
+> Dear {{1}}, use this link within 1 hour to set a new password for the {{2}} school app: {{3}} If you did not ask for this, ignore this message.
+
+1 the person's name · 2 school · 3 the link
+
 Email uses the same texts, with the subjects "{{2}} is absent today", "Fees overdue for
-{{3}}" and "Your login for {{2}}".
+{{3}}", "Your login for {{2}}" and "Reset your password for {{2}}".
+
+Invite and reset links are made when the message is sent, never stored: the message log
+shows "(sign-in link)" in their place. A reset message goes only to the account's own email
+or phone as it is at sending time; if either changed since it was asked for, it is cancelled.
 
 ## Not built yet
 

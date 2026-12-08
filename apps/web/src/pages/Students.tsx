@@ -9,6 +9,7 @@ import { formatInr, toE164 } from '@school/core/browser';
 import { sentText, useChannels } from '../lib/messages';
 import type { ClassInfo, FeeAccount, Guardian, MessageChannel, ParentLogin, SentTo, StudentDetail, StudentListItem } from '../lib/types';
 import { SendBy } from '../components/SendBy';
+import { SendReset } from '../components/SendReset';
 import { Icon } from '../components/Icon';
 import { Avatar, CopyButton, Empty, Modal, Notice, Page, Spinner } from '../components/ui';
 
@@ -176,6 +177,7 @@ function Profile({ id, onClose, onEdit }: { id: string; onClose: () => void; onE
   const s = q.data?.student;
   const [loginFor, setLoginFor] = useState<{ guardian: Guardian; login?: ParentLogin; remove?: boolean } | null>(null);
   const [loginDone, setLoginDone] = useState<{ name: string; email: string; url: string | null; linked: boolean; sent: SentTo | null } | null>(null);
+  const [resetFor, setResetFor] = useState<{ guardian: Guardian; login: ParentLogin } | null>(null);
   const channels = useChannels();
   return (
     <aside className="narrow">
@@ -232,6 +234,7 @@ function Profile({ id, onClose, onEdit }: { id: string; onClose: () => void; onE
                       login={s.parentLogins.find((l) => l.guardianId === g.id)}
                       onGive={(login) => setLoginFor({ guardian: g, login })}
                       onRemove={(login) => setLoginFor({ guardian: g, login, remove: true })}
+                      onReset={(login) => setResetFor({ guardian: g, login })}
                     />
                   )}
                 </div>
@@ -292,6 +295,15 @@ function Profile({ id, onClose, onEdit }: { id: string; onClose: () => void; onE
           }}
         />
       )}
+      {s && resetFor && resetFor.guardian.id && (
+        <SendReset
+          name={resetFor.guardian.name}
+          email={resetFor.login.email}
+          phone={resetFor.guardian.phone}
+          path={`/api/guardians/${resetFor.guardian.id}/login/reset`}
+          onClose={() => setResetFor(null)}
+        />
+      )}
       {s && loginFor?.remove && (
         <RemoveLogin
           student={s}
@@ -308,7 +320,17 @@ function Profile({ id, onClose, onEdit }: { id: string; onClose: () => void; onE
 }
 
 /** Colour + shape + word for a guardian's parent login, and what can be done with it. */
-function LoginControl({ login, onGive, onRemove }: { login?: ParentLogin; onGive: (l?: ParentLogin) => void; onRemove: (l: ParentLogin) => void }) {
+function LoginControl({
+  login,
+  onGive,
+  onRemove,
+  onReset,
+}: {
+  login?: ParentLogin;
+  onGive: (l?: ParentLogin) => void;
+  onRemove: (l: ParentLogin) => void;
+  onReset: (l: ParentLogin) => void;
+}) {
   if (!login) {
     return (
       <button type="button" className="btn" style={{ alignSelf: 'flex-start' }} onClick={() => onGive()}>
@@ -329,6 +351,9 @@ function LoginControl({ login, onGive, onRemove }: { login?: ParentLogin; onGive
       <div className="row-center" style={{ gap: 4, marginLeft: 'auto' }}>
         {login.status === 'INVITED' && (
           <button type="button" className="btn btn-ghost" onClick={() => onGive(login)}>New link</button>
+        )}
+        {login.status === 'ACTIVE' && (
+          <button type="button" className="btn btn-ghost" onClick={() => onReset(login)}>Reset password</button>
         )}
         <button type="button" className="btn btn-ghost" onClick={() => onRemove(login)}>Remove</button>
       </div>

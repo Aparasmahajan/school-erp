@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { api, errorText, setToken } from '../lib/api';
 import { initials } from '../lib/format';
 import { useAccent } from '../lib/session';
@@ -56,6 +56,7 @@ export function Login() {
         <button className="btn btn-primary btn-big" disabled={busy}>
           {busy ? 'Signing in…' : 'Sign in'}
         </button>
+        <Link to="/forgot-password" className="small">Forgot your password?</Link>
         <p className="small muted">New here? Use the invite link the school office sent you to set your password.</p>
         {import.meta.env.DEV && (
           <Notice tone="info">
