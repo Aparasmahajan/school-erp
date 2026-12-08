@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { CAPABILITY_IDS } from './capabilities';
 import { REACHES } from './reach';
-import { ROLE_KEYS } from './roles';
+import { ROLE_KEYS, STAFF_ROLE_KEYS } from './roles';
 import { isIsoDate } from './dates';
 import { IMPORT_FIELD_KEYS, IMPORT_MAX_ROWS } from './studentImport';
 import { MAX_FEE_AMOUNT, PAYMENT_MODE_KEYS } from './fees';
@@ -99,19 +99,29 @@ export const importStudentsInput = z.strictObject({
 });
 
 // ── staff ──
+/** Staff roles only: a parent login is given from the student's profile, tied to a guardian. */
+const staffRoles = z
+  .array(z.enum(ROLE_KEYS))
+  .min(1, 'Choose at least one role.')
+  .refine((roles) => roles.every((r) => STAFF_ROLE_KEYS.includes(r)), "Parent logins are given from the student's profile.");
+
 export const createStaffInput = z.strictObject({
   name: required(120, 'Name'),
   email,
   phone: phone.default(''),
-  roles: z.array(z.enum(ROLE_KEYS)).min(1, 'Choose at least one role.'),
+  roles: staffRoles,
 });
 
 export const updateStaffInput = z.strictObject({
   name: required(120, 'Name').optional(),
   phone: phone.optional(),
   status: z.enum(['ACTIVE', 'SUSPENDED']).optional(),
-  roles: z.array(z.enum(ROLE_KEYS)).min(1, 'Choose at least one role.').optional(),
+  roles: staffRoles.optional(),
 });
+
+// ── parent logins ──
+/** The email the parent signs in with. Which guardian it is for comes from the URL. */
+export const parentLoginInput = z.strictObject({ email });
 
 // ── classes ──
 export const createClassInput = z.strictObject({

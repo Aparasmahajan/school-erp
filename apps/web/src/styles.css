@@ -260,6 +260,12 @@ a { color: var(--accent-strong); }
 .pick-list li:last-child button { border-bottom: 0; }
 .pick-list button:hover, .pick-list button:focus-visible { background: var(--surface-2); }
 
+/* ── parent home ── */
+.family-h { font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.day-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 6px; }
+.day-list.one-col { grid-template-columns: 1fr; }
+.day-list li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 10px; border-radius: var(--radius-sm); background: var(--bg); font-size: 13px; }
+
 .receipt { border: 1px solid var(--line-strong); border-radius: var(--radius-sm); padding: 20px; display: flex; flex-direction: column; gap: 14px; background: #fff; color: #14202e; position: relative; }
 .receipt-head { display: flex; gap: 12px; align-items: center; padding-bottom: 12px; border-bottom: 2px solid var(--text); }
 .receipt-head .crest { width: 44px; height: 44px; }

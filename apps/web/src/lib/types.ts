@@ -15,6 +15,8 @@ export interface Me {
   user: PublicUser;
   roles: RoleKey[];
   classTeacherOf: string[];
+  /** Children linked to this login as a parent. */
+  children: number;
   access: Partial<Record<CapabilityId, Reach[]>>;
   school: SchoolSettings;
   today: string;
@@ -82,6 +84,15 @@ export interface StudentDetail {
   guardians: Guardian[];
   attendance: { days: number; present: number; absent: number; late: number; leave: number; pct: number | null };
   canEdit: boolean;
+  canManageLogins: boolean;
+  parentLogins: ParentLogin[];
+}
+
+export interface ParentLogin {
+  guardianId: string;
+  email: string;
+  status: 'INVITED' | 'ACTIVE' | 'SUSPENDED';
+  lastLoginAt: string;
 }
 
 export interface AttendanceView {
@@ -278,4 +289,34 @@ export interface LeaveData {
   mine: LeaveItem[];
   staff: LeaveItem[];
   students: LeaveItem[];
+}
+
+export interface FamilyChild {
+  id: string;
+  name: string;
+  firstName: string;
+  admissionNo: string;
+  sectionLabel: string;
+  rollNo: number | null;
+  status: 'ACTIVE' | 'LEFT';
+  classTeacherName: string;
+  attendance: {
+    year: { days: number; present: number; absent: number; late: number; leave: number; pct: number | null };
+    today: MarkStatus | null;
+    recent: { date: string; mark: MarkStatus }[];
+  } | null;
+  fees: {
+    totals: { outstanding: number; overdue: number; oldestOverdue: string };
+    due: { itemId: string; label: string; dueDate: string; outstanding: number; status: FeeDue['status'] }[];
+    receipts: { id: string; receiptNo: string; date: string; amount: number; modeLabel: string; cancelled: boolean }[];
+  } | null;
+  leave: {
+    canRequest: boolean;
+    items: { id: string; status: LeaveItem['status']; fromDate: string; toDate: string; days: number; reason: string; decisionNote: string }[];
+  } | null;
+}
+
+export interface FamilyData {
+  today: string;
+  children: FamilyChild[];
 }

@@ -29,6 +29,7 @@ const DEFAULTS: Record<RoleKey, Partial<Record<CapabilityId, Reach>>> = {
     'fees.collect': 'SCHOOL',
     'leave.apply': 'SELF',
     'leave.student': 'SCHOOL',
+    'parents.manage': 'SCHOOL',
   },
   ACCOUNTANT: {
     'students.view': 'SCHOOL',

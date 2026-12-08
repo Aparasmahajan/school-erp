@@ -1,13 +1,14 @@
-import { BrowserRouter, HashRouter, Link, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, HashRouter, Link, Navigate, Route, Routes } from 'react-router-dom';
 import { Shell } from './components/Shell';
 import { Page } from './components/ui';
 import { IS_DESKTOP } from './lib/api';
-import { RequireAuth } from './lib/session';
+import { RequireAuth, isStaff, useMe } from './lib/session';
 import { AcceptInvite } from './pages/AcceptInvite';
 import { Attendance } from './pages/Attendance';
 import { CheckIn } from './pages/CheckIn';
 import { Classes } from './pages/Classes';
 import { Dashboard } from './pages/Dashboard';
+import { Family } from './pages/Family';
 import { Login } from './pages/Login';
 import { Roles } from './pages/Roles';
 import { Settings } from './pages/Settings';
@@ -25,6 +26,13 @@ import { Zones } from './pages/Zones';
 // #/ URLs. The browser build uses normal paths.
 const Router = IS_DESKTOP ? HashRouter : BrowserRouter;
 
+/** Staff land on the dashboard; a parent lands on their children. */
+function Home() {
+  const { data: me } = useMe();
+  if (me && !isStaff(me)) return <Navigate to="/children" replace />;
+  return <Dashboard />;
+}
+
 export function App() {
   return (
     <Router>
@@ -38,7 +46,8 @@ export function App() {
             </RequireAuth>
           }
         >
-          <Route index element={<Dashboard />} />
+          <Route index element={<Home />} />
+          <Route path="children" element={<Family />} />
           <Route path="students" element={<Students />} />
           <Route path="students/import" element={<StudentImport />} />
           <Route path="leave" element={<Leave />} />

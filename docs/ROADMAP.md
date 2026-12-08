@@ -21,8 +21,15 @@ tables to `tables.ts` (new columns at the end only), and routes guarded the same
    unsaved register; waiting requests are flagged; staff attendance shows "On leave". Not
    yet: leave balances per type, half days, a holiday calendar (only Sundays are skipped),
    changing already-saved registers when leave is approved late, and notifying people.
-4. **Parent logins**: link a guardian row to a user (`guardians.userId`); `OWN_CHILD` reach
-   already exists. Parent view of attendance and fees.
+4. ~~Parent logins~~ **Built**: "Give login" on a guardian in the student's profile
+   (`parents.manage`, office and principal) creates an invite link, or adds the child to a
+   login the email already has (siblings, a teacher who is also a parent). Parents land on
+   "My children": today's mark and recent days, the year's attendance, fees due and receipts,
+   leave with "Ask for leave" (waits for the class teacher). Removing the last link ends the
+   PARENT role at once; a class teacher can't drop a guardian who has a login by editing the
+   student. Not yet: invite delivery by email/SMS (Notifications), sign-in by phone number/OTP,
+   online fee payment, a parent changing their own contact details, and hiding one guardian's
+   phone number from another (separated parents).
 5. **Notifications**: SMS/WhatsApp to guardians of absent students, fee reminders, invite
    delivery by email/SMS instead of copying links.
 6. **Password reset** and "sign out everywhere".

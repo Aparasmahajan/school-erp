@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
 import { roleLabel } from '@school/core/browser';
-import { useAccent, useAccess, useMe, useSignOut } from '../lib/session';
+import { isStaff, useAccent, useAccess, useMe, useSignOut } from '../lib/session';
+import type { Me } from '../lib/types';
 import { Icon, type IconName } from './Icon';
 import { Avatar } from './ui';
 
@@ -9,17 +10,23 @@ interface Item {
   to: string;
   label: string;
   icon: IconName;
-  show: (a: ReturnType<typeof useAccess>) => boolean;
+  show: (a: ReturnType<typeof useAccess>, me: Me) => boolean;
 }
 
 /** Menu entries appear only for people who can use them. */
 const GROUPS: { title?: string; items: Item[] }[] = [
-  { items: [{ to: '/', label: 'Dashboard', icon: 'dashboard', show: () => true }] },
+  {
+    items: [
+      { to: '/', label: 'Dashboard', icon: 'dashboard', show: (_a, me) => isStaff(me) },
+      { to: '/children', label: 'My children', icon: 'family', show: (_a, me) => me.children > 0 || !isStaff(me) },
+    ],
+  },
   {
     title: 'Academics',
     items: [
-      { to: '/students', label: 'Students', icon: 'students', show: (a) => a.can('students.view') },
-      { to: '/attendance', label: 'Attendance', icon: 'attendance', show: (a) => a.can('attendance.view') || a.can('attendance.mark') },
+      // A parent's own children are on "My children"; these screens are for staff.
+      { to: '/students', label: 'Students', icon: 'students', show: (a) => a.wider('students.view') },
+      { to: '/attendance', label: 'Attendance', icon: 'attendance', show: (a) => a.wider('attendance.view') || a.can('attendance.mark') },
       {
         to: '/leave',
         label: 'Leave',
@@ -34,7 +41,7 @@ const GROUPS: { title?: string; items: Item[] }[] = [
     items: [
       { to: '/fees', label: 'Collect fees', icon: 'rupee', show: (a) => a.can('fees.collect') },
       { to: '/fees/day-book', label: 'Day book', icon: 'ledger', show: (a) => a.schoolWide('fees.view') || a.schoolWide('fees.collect') },
-      { to: '/fees/overdue', label: 'Overdue fees', icon: 'alert', show: (a) => a.can('fees.view') },
+      { to: '/fees/overdue', label: 'Overdue fees', icon: 'alert', show: (a) => a.wider('fees.view') },
       { to: '/fees/setup', label: 'Fee structure', icon: 'list', show: (a) => a.can('fees.manage') },
     ],
   },
@@ -99,7 +106,7 @@ export function Shell() {
 
         <nav id="main-nav" className="nav" aria-label="Main">
           {GROUPS.map((group, gi) => {
-            const items = group.items.filter((i) => i.show(access));
+            const items = group.items.filter((i) => i.show(access, me));
             if (items.length === 0) return null;
             return (
               <div key={gi} className="nav">

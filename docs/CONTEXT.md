@@ -121,6 +121,10 @@ Built (v0.1):
   cancelled receipts. Dues are worked out from charges, concessions and receipts on every
   request (`packages/core/src/fees.ts`); no stored balance.
 - Leave for staff and students with approval, shown in the register and on staff attendance.
+- Parent logins: the office gives a guardian a login from the student's profile
+  (`/api/guardians/:id/login`); one email is one login across siblings. Parents land on
+  "My children" (`/api/family`): attendance, fees and receipts, leave requests. Access is the
+  PARENT role (OWN_CHILD grants) plus linked guardian rows; the role ends with the last link.
 - New capabilities reach schools whose roles matrix was saved earlier: `loadGrants` applies
   defaults for capabilities missing from the `roles.knownCapabilities` setting.
 - Dashboard, school settings, demo school for development.

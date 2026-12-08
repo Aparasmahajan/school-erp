@@ -1,10 +1,15 @@
 import { useEffect, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
-import type { CapabilityId } from '@school/core/browser';
+import { STAFF_ROLE_KEYS, type CapabilityId } from '@school/core/browser';
 import { api, ApiError, setToken } from './api';
 import type { Me } from './types';
 import { Spinner } from '../components/ui';
+
+/** Holds a staff role. Someone without one (a parent) gets the family home instead of the dashboard. */
+export function isStaff(me: Pick<Me, 'roles'>): boolean {
+  return me.roles.some((r) => STAFF_ROLE_KEYS.includes(r));
+}
 
 export function useMe() {
   return useQuery({ queryKey: ['me'], queryFn: () => api<Me>('/api/me'), retry: false, staleTime: 60_000 });
@@ -20,6 +25,8 @@ export function useAccess() {
   return {
     can: (cap: CapabilityId) => (access[cap]?.length ?? 0) > 0,
     schoolWide: (cap: CapabilityId) => access[cap]?.includes('SCHOOL') ?? false,
+    /** Reaches past the person's own children and self: a member of staff, not only a parent. */
+    wider: (cap: CapabilityId) => (access[cap] ?? []).some((r) => r !== 'OWN_CHILD' && r !== 'SELF'),
   };
 }
 

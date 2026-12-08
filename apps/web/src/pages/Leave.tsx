@@ -9,7 +9,7 @@ import { Icon } from '../components/Icon';
 import { Avatar, Empty, Modal, Notice, Page, Spinner } from '../components/ui';
 
 /** Colour + shape + word. */
-function StatusBadge({ l }: { l: LeaveItem }) {
+export function StatusBadge({ l }: { l: Pick<LeaveItem, 'status'> }) {
   const label = LEAVE_STATUS_LABELS[l.status];
   switch (l.status) {
     case 'PENDING':
@@ -36,6 +36,7 @@ export function Leave() {
 
   const canApply = access.can('leave.apply');
   const canRecord = access.can('leave.student');
+  const parentOnly = canRecord && !access.wider('leave.student');
 
   return (
     <Page
@@ -45,7 +46,7 @@ export function Leave() {
         <div className="row-center">
           {canRecord && (
             <button type="button" className="btn" onClick={() => setForm('student')}>
-              <Icon name="students" size={18} /> Record student leave
+              <Icon name="students" size={18} /> {parentOnly ? 'Ask for leave for my child' : 'Record student leave'}
             </button>
           )}
           {canApply && (
@@ -260,11 +261,24 @@ function StaffForm({ today, onClose, onDone }: { today: string; onClose: () => v
   );
 }
 
-function StudentForm({ today, onClose, onDone }: { today: string; onClose: () => void; onDone: (message: string) => void }) {
+type PickedStudent = Pick<StudentListItem, 'id' | 'name' | 'sectionLabel' | 'rollNo'>;
+
+export function StudentForm({
+  today,
+  student: preset,
+  onClose,
+  onDone,
+}: {
+  today: string;
+  /** Set when the form opens for one child (a parent's home screen). */
+  student?: PickedStudent;
+  onClose: () => void;
+  onDone: (message: string) => void;
+}) {
   const qc = useQueryClient();
   const [q, setQ] = useState('');
   const search = useDeferredValue(q.trim());
-  const [student, setStudent] = useState<StudentListItem | null>(null);
+  const [student, setStudent] = useState<PickedStudent | null>(preset ?? null);
   const [from, setFrom] = useState(today);
   const [to, setTo] = useState(today);
   const [reason, setReason] = useState('');
@@ -278,11 +292,12 @@ function StudentForm({ today, onClose, onDone }: { today: string; onClose: () =>
     onSuccess: (res) => {
       void qc.invalidateQueries({ queryKey: ['leave'] });
       void qc.invalidateQueries({ queryKey: ['attendance'] });
+      void qc.invalidateQueries({ queryKey: ['family'] });
       onDone(res.status === 'APPROVED' ? `Leave recorded and approved for ${student!.name}.` : `Leave recorded for ${student!.name}. It is waiting for the class teacher to approve.`);
     },
   });
   return (
-    <Modal title="Record student leave" onClose={onClose}>
+    <Modal title={preset ? `Ask for leave for ${preset.name}` : 'Record student leave'} onClose={onClose}>
       <form className="stack" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
         {save.error && <Notice tone="bad">{save.error.message}</Notice>}
         {student ? (
@@ -292,7 +307,7 @@ function StudentForm({ today, onClose, onDone }: { today: string; onClose: () =>
               <p className="small strong">{student.name}</p>
               <p className="tiny muted num">{student.sectionLabel} · Roll {student.rollNo ?? '–'}</p>
             </div>
-            <button type="button" className="btn" onClick={() => setStudent(null)}>Change</button>
+            {!preset && <button type="button" className="btn" onClick={() => setStudent(null)}>Change</button>}
           </div>
         ) : (
           <>

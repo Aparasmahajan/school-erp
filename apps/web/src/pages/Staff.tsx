@@ -139,7 +139,8 @@ function StaffForm({
   const [name, setName] = useState(initial?.name ?? '');
   const [email, setEmail] = useState(initial?.email ?? '');
   const [phone, setPhone] = useState(initial?.phone ?? '');
-  const [roles, setRoles] = useState<RoleKey[]>(initial?.roles ?? ['SUBJECT_TEACHER']);
+  // Staff roles only: a Parent role comes from the student's profile and stays as it is.
+  const [roles, setRoles] = useState<RoleKey[]>(initial?.roles.filter((r) => STAFF_ROLES.some((x) => x.key === r)) ?? ['SUBJECT_TEACHER']);
   const [status, setStatus] = useState(initial?.status ?? 'ACTIVE');
 
   const save = useMutation({

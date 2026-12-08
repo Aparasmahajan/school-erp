@@ -12,8 +12,9 @@ import {
   type StudentRow,
   type Target,
 } from '@school/core';
-import { audit, getSettings, guard, sectionLabels, type AppEnv, type Deps } from '../context';
-import { HttpError, badRequest, conflict, notFound } from '../lib/errors';
+import { SCHOOL, audit, getSettings, guard, sectionLabels, type AppEnv, type Deps } from '../context';
+import { HttpError, badRequest, conflict, forbidden, notFound } from '../lib/errors';
+import { endParentRoleIfUnlinked } from '../lib/parentLogins';
 import { readBody } from '../lib/http';
 import { checkImport } from '../lib/studentImport';
 import type { Store } from '../store';
@@ -120,17 +121,20 @@ export function studentsRoutes({ store, config }: Deps) {
   /** 404 rather than 403 when out of reach, so the response doesn't confirm the record exists. */
   r.get('/:id', async (c) => {
     const g = guard(c);
-    const [students, sections, classes, guardians, attendance, settings] = await Promise.all([
+    const [students, sections, classes, guardians, attendance, settings, users] = await Promise.all([
       store.all('students'),
       store.all('sections'),
       store.all('classes'),
       store.all('guardians'),
       store.all('attendance'),
       getSettings(store, config),
+      store.all('users'),
     ]);
     const s = students.find((x) => x.id === c.req.param('id'));
     if (!s || !g.can('students.view', studentTarget(s))) throw notFound('No such student.');
     const stats = attendanceStats(attendance, settings.academicYearStart).get(s.id) ?? emptyStats();
+    const canManageLogins = g.can('parents.manage', SCHOOL);
+    const userById = new Map(users.map((u) => [u.id, u]));
     return c.json({
       student: {
         ...s,
@@ -142,6 +146,16 @@ export function studentsRoutes({ store, config }: Deps) {
           .map(({ id, name, relation, phone, email, isPrimary }) => ({ id, name, relation, phone, email, isPrimary })),
         attendance: stats,
         canEdit: g.can('students.edit', studentTarget(s)),
+        canManageLogins,
+        // Kept apart from `guardians`, which the edit form sends back as it is.
+        parentLogins: canManageLogins
+          ? guardians
+              .filter((gd) => gd.studentId === s.id && gd.userId)
+              .map((gd) => {
+                const u = userById.get(gd.userId);
+                return { guardianId: gd.id, email: u?.email ?? '', status: u?.status ?? 'SUSPENDED', lastLoginAt: u?.lastLoginAt ?? '' };
+              })
+          : [],
       },
     });
   });
@@ -283,9 +297,18 @@ export function studentsRoutes({ store, config }: Deps) {
       await assertUnique(store, body, current);
 
       const { guardians: guardianInput, ...fields } = body;
+      if (guardianInput) {
+        // Dropping a guardian who signs in would take away their login: that needs the
+        // permission to remove parent logins, not just to edit the student.
+        const kept = new Set(guardianInput.map((gd) => gd.id).filter(Boolean));
+        const dropsLogin = (await store.all('guardians')).some((gd) => gd.studentId === current.id && gd.userId && !kept.has(gd.id));
+        if (dropsLogin && !g.can('parents.manage', SCHOOL)) {
+          throw forbidden('One of these guardians has a parent login. Ask the office to remove the login first.');
+        }
+      }
       const updated = Object.keys(fields).length ? await store.update('students', current.id, fields) : current;
-      if (guardianInput) await replaceGuardians(store, current.id, guardianInput);
-      return { before: current, after: updated! };
+      const loginsRemoved = guardianInput ? await replaceGuardians(store, current.id, guardianInput) : 0;
+      return { before: current, after: { ...updated!, ...(loginsRemoved ? { loginsRemoved } : {}) } };
     });
 
     await audit(store, { actorId: g.actor.userId, action: 'student.update', entity: 'student', entityId: after.id, before, after });
@@ -295,16 +318,23 @@ export function studentsRoutes({ store, config }: Deps) {
   return r;
 }
 
-/** Update guardians that kept their id, add new ones, remove the rest. */
-async function replaceGuardians(store: Store, studentId: string, input: GuardianIn[]): Promise<void> {
+/** Update guardians that kept their id, add new ones, remove the rest. Returns parent logins unlinked. */
+async function replaceGuardians(store: Store, studentId: string, input: GuardianIn[]): Promise<number> {
   if (input.length === 0) throw badRequest('Keep at least one guardian on file.');
   const existing = (await store.all('guardians')).filter((gd) => gd.studentId === studentId);
   const wanted = withOnePrimary(input);
   const keep = new Set(wanted.map((gd) => gd.id).filter((id): id is string => !!id && existing.some((e) => e.id === id)));
-  for (const old of existing) if (!keep.has(old.id)) await store.remove('guardians', old.id);
+  const unlinked: string[] = [];
+  for (const old of existing) {
+    if (keep.has(old.id)) continue;
+    await store.remove('guardians', old.id);
+    if (old.userId) unlinked.push(old.userId);
+  }
   for (const gd of wanted) {
     const fields = { name: gd.name, relation: gd.relation, phone: gd.phone, email: gd.email, isPrimary: gd.isPrimary };
     if (gd.id && keep.has(gd.id)) await store.update('guardians', gd.id, fields);
     else await store.insert('guardians', [{ id: newId('grd'), studentId, ...fields, userId: '' }]);
   }
+  await endParentRoleIfUnlinked(store, unlinked);
+  return unlinked.length;
 }

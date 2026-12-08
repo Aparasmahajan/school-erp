@@ -39,7 +39,8 @@ describe('old ERP #4: routes without a login check', () => {
     ['PATCH', '/api/fees/items/x'], ['GET', '/api/fees/students/x'], ['POST', '/api/fees/receipts'], ['GET', '/api/fees/receipts/x'],
     ['POST', '/api/fees/receipts/x/cancel'], ['PUT', '/api/fees/concessions'], ['GET', '/api/fees/day-book'], ['GET', '/api/fees/overdue'],
     ['GET', '/api/leave'], ['POST', '/api/leave/staff'], ['POST', '/api/leave/students'], ['POST', '/api/leave/x/decide'],
-    ['POST', '/api/leave/x/cancel'],
+    ['POST', '/api/leave/x/cancel'], ['POST', '/api/guardians/x/login'], ['POST', '/api/guardians/x/login/remove'],
+    ['GET', '/api/family'],
     ['GET', '/api/some-route-added-later'],
   ];
   it.each(routes)('%s %s needs a session', async (method, path) => {

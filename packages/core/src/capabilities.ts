@@ -31,6 +31,7 @@ export const CAPABILITY_IDS = [
   'leave.approve_staff',
   'leave.student',
   'leave.approve_student',
+  'parents.manage',
 ] as const;
 
 export type CapabilityId = (typeof CAPABILITY_IDS)[number];
@@ -70,6 +71,7 @@ export const CAPABILITIES: CapabilityDef[] = [
   { id: 'leave.approve_staff', label: 'Approve staff leave', module: 'Leave', allowed: SCHOOL_ONLY, sensitive: true },
   { id: 'leave.student', label: 'Record or request student leave', module: 'Leave', allowed: ['SCHOOL', 'OWN_CLASS', 'OWN_CHILD', 'NONE'] },
   { id: 'leave.approve_student', label: 'Approve student leave', module: 'Leave', allowed: ['SCHOOL', 'OWN_CLASS', 'NONE'] },
+  { id: 'parents.manage', label: 'Give parents a login or remove it', module: 'Students', allowed: SCHOOL_ONLY, sensitive: true },
 ];
 
 /**

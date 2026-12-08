@@ -60,7 +60,7 @@ export function Login() {
         {import.meta.env.DEV && (
           <Notice tone="info">
             Demo logins (development only): <strong>principal@demo.school</strong>, <strong>office@demo.school</strong>,{' '}
-            <strong>teacher@demo.school</strong>, <strong>accounts@demo.school</strong>. Password <strong>Demo@12345</strong>.
+            <strong>teacher@demo.school</strong>, <strong>accounts@demo.school</strong>, <strong>parent@demo.school</strong>. Password <strong>Demo@12345</strong>.
           </Notice>
         )}
       </form>

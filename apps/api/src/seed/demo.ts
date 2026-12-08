@@ -33,6 +33,7 @@ export const DEMO_LOGINS = [
   { email: 'office@demo.school', label: 'Office admin (students, staff, zones)' },
   { email: 'accounts@demo.school', label: 'Accountant' },
   { email: 'teacher@demo.school', label: 'Class teacher of 7-B (Meera Iyer)' },
+  { email: 'parent@demo.school', label: 'Parent of two (7-B and 6-A)' },
 ];
 
 /** Centre of the demo attendance zone. Change it on the Attendance zones screen. */
@@ -144,6 +145,23 @@ export async function seedDemo(store: Store): Promise<void> {
       });
     });
   }
+
+  // ── one parent with a login and two children here: roll 5 in 7-B and roll 2 in 6-A ──
+  const elder = students.find((s) => s.sectionId === secByLabel.get('7-B')!.id && s.rollNo === 5)!;
+  const younger = students.find((s) => s.sectionId === secByLabel.get('6-A')!.id && s.rollNo === 2)!;
+  younger.lastName = elder.lastName;
+  const parentGuardian = guardians.find((g) => g.studentId === elder.id)!;
+  const parent: UserRow = {
+    id: newId('usr'), email: 'parent@demo.school', name: parentGuardian.name, phone: parentGuardian.phone, passwordHash,
+    status: 'ACTIVE', createdAt: now, createdBy: 'demo', lastLoginAt: '',
+  };
+  await store.insert('users', [parent]);
+  await store.insert('user_roles', [{ id: newId('ur'), userId: parent.id, role: 'PARENT', validFrom: now, validTo: '', assignedBy: 'demo', assignedAt: now }]);
+  Object.assign(parentGuardian, { email: parent.email, userId: parent.id });
+  Object.assign(guardians.find((g) => g.studentId === younger.id)!, {
+    name: parentGuardian.name, relation: parentGuardian.relation, phone: parentGuardian.phone, email: parent.email, userId: parent.id,
+  });
+
   await store.insert('students', students);
   await store.insert('guardians', guardians);
 

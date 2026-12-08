@@ -10,6 +10,8 @@ import { classesRoutes } from './routes/classes';
 import { dashboardRoutes } from './routes/dashboard';
 import { feesRoutes } from './routes/fees';
 import { leaveRoutes } from './routes/leave';
+import { familyRoutes } from './routes/family';
+import { guardiansRoutes } from './routes/guardians';
 import { meRoutes } from './routes/me';
 import { rolesRoutes } from './routes/roles';
 import { settingsRoutes } from './routes/settings';
@@ -73,6 +75,8 @@ export function createApp(deps: Deps): Hono<AppEnv> {
   app.route('/api/settings', settingsRoutes(deps));
   app.route('/api/fees', feesRoutes(deps));
   app.route('/api/leave', leaveRoutes(deps));
+  app.route('/api/guardians', guardiansRoutes(deps));
+  app.route('/api/family', familyRoutes(deps));
 
   app.onError((err, c) => {
     if (err instanceof HttpError) return c.json({ error: err.message, ...(err.details ?? {}) }, err.status);

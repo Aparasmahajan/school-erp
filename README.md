@@ -31,6 +31,7 @@ school the first time. Sign in at http://localhost:5173 with any of these, passw
 | office@demo.school | students, attendance, staff, zones, settings |
 | teacher@demo.school | class 7-B (class teacher) and 8-A, 8-C (subject teacher) |
 | accounts@demo.school | students (read only), own check-in |
+| parent@demo.school | a parent with two children (7-B and 6-A): their attendance, fees, leave |
 
 The demo attendance zone is in Jaipur. To try check-in from where you are, sign in as the
 principal, open **Attendance zones**, edit "Main campus" and press **Use my current location**.

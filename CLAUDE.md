@@ -9,7 +9,7 @@ problems found in the previous ERP that this project must not repeat.
 - `npm run dev`: API (:8787) + web (:5173). Needs `apps/api/.env` (`npm run setup:env`).
 - `npm test`: vitest in every package. `npm run typecheck`: tsc in every package.
 - `npm run build`: web build. `npm start`: API (serves the web build if `WEB_DIST` is set).
-- Demo logins: `principal@ / office@ / teacher@ / accounts@demo.school`, password `Demo@12345`
+- Demo logins: `principal@ / office@ / teacher@ / accounts@ / parent@demo.school`, password `Demo@12345`
   (file/memory storage with `DEMO_SEED=true`; refused in production).
 
 ## Layout

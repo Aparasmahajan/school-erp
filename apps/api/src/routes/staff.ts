@@ -28,9 +28,14 @@ export function staffRoutes({ store, config }: Deps) {
       store.all('classes'),
     ]);
     const labels = sectionLabels(sections, classes);
+    // Parents aren't staff, including one whose last child link was removed (no roles left).
+    const everParentOnly = (id: string) => {
+      const held = userRoles.filter((r) => r.userId === id);
+      return held.length > 0 && held.every((r) => r.role === 'PARENT');
+    };
     const staff = users
       .map((u) => ({ u, roles: activeRolesOf(userRoles, u.id) }))
-      .filter(({ roles }) => roles.length === 0 || roles.some((r) => STAFF_ROLE_KEYS.includes(r)))
+      .filter(({ u, roles }) => roles.some((r) => STAFF_ROLE_KEYS.includes(r)) || (roles.length === 0 && !everParentOnly(u.id)))
       .filter(({ u }) => g.can('staff.view', { kind: 'user', userId: u.id }))
       .map(({ u, roles }) => ({
         ...publicUser(u),
@@ -101,9 +106,10 @@ export function staffRoutes({ store, config }: Deps) {
       let added: RoleKey[] = [];
       let removed: RoleKey[] = [];
       if (body.roles) {
+        // Only staff roles change here; a PARENT role stays with its guardian links.
         const wanted = [...new Set(body.roles)];
         added = wanted.filter((r) => !current.includes(r));
-        removed = current.filter((r) => !wanted.includes(r));
+        removed = current.filter((r) => STAFF_ROLE_KEYS.includes(r) && !wanted.includes(r));
         if ((added.includes('PRINCIPAL') || removed.includes('PRINCIPAL')) && !canPrincipal) {
           throw forbidden('Only someone who can change roles and access can add or remove the Principal role.');
         }
@@ -129,7 +135,10 @@ export function staffRoutes({ store, config }: Deps) {
       if (body.phone !== undefined) fields.phone = body.phone;
       if (body.status !== undefined) fields.status = body.status;
       const updated = Object.keys(fields).length ? await store.update('users', id, fields) : target;
-      return { before: { ...publicUser(target), roles: current }, after: { ...publicUser(updated!), roles: body.roles ?? current } };
+      return {
+        before: { ...publicUser(target), roles: current },
+        after: { ...publicUser(updated!), roles: body.roles ? [...current.filter((r) => !removed.includes(r)), ...added] : current },
+      };
     });
 
     await audit(store, { actorId: g.actor.userId, action: 'staff.update', entity: 'user', entityId: id, ...result });

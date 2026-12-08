@@ -100,6 +100,20 @@ const PATHS: Record<string, ReactNode> = {
       <path d="M16 2v4M8 2v4M3 10h18M9 15h6" />
     </>
   ),
+  family: (
+    <>
+      <circle cx="9" cy="7" r="3.5" />
+      <path d="M2 21v-1.5A5.5 5.5 0 0 1 7.5 14h3a5.5 5.5 0 0 1 5.5 5.5V21" />
+      <circle cx="17.5" cy="10.5" r="2.5" />
+      <path d="M18 15.5a4 4 0 0 1 4 4V21" />
+    </>
+  ),
+  key: (
+    <>
+      <circle cx="7.5" cy="15.5" r="4.5" />
+      <path d="m10.7 12.3 9.8-9.8M16 7l3 3M19 4l2 2" />
+    </>
+  ),
   rupee: <path d="M6 3h12M6 8h12M6 13l8.5 8M6 13h3c6.7 0 6.7-10 0-10" />,
   receipt: (
     <>
