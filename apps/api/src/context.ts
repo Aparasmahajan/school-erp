@@ -93,6 +93,7 @@ export async function loadActor(store: Store, userId: string): Promise<Actor> {
     roles: activeRolesOf(userRoles, userId),
     classTeacherOf: sections.filter((s) => s.classTeacherId === userId).map((s) => s.id),
     teaches: [...new Set(teaching.filter((t) => t.userId === userId).map((t) => t.sectionId))],
+    teachesSubjects: teaching.filter((t) => t.userId === userId).map((t) => ({ sectionId: t.sectionId, subject: t.subject })),
     children: guardians.filter((g) => g.userId === userId).map((g) => g.studentId),
   };
 }

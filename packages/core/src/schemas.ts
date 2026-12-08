@@ -313,6 +313,47 @@ export const decideLeaveInput = z
 
 export const emptyInput = z.strictObject({});
 
+// ── exams ──
+const examPaper = z.strictObject({
+  /** Present when changing a paper that already exists. */
+  id: z.string().min(1).max(40).optional(),
+  classId: z.string().min(1).max(40),
+  subject: required(60, 'Subject'),
+  maxMarks: z.number().int('Use whole numbers for maximum marks.').min(1, 'Maximum marks must be at least 1.').max(1000),
+  date: z.union([isoDate, z.literal('')]).default(''),
+});
+
+export const examInput = z
+  .strictObject({
+    name: required(80, 'Exam name'),
+    startDate: isoDate,
+    endDate: isoDate,
+    classIds: z.array(z.string().min(1).max(40)).min(1, 'Pick at least one class.').max(40),
+    papers: z.array(examPaper).max(400),
+  })
+  .refine((v) => v.endDate >= v.startDate, { message: 'The exam ends before it starts.', path: ['endDate'] });
+
+const markValue = z.union([z.number().finite(), z.literal('AB'), z.literal('EX')]);
+
+/** The whole sheet: a student left out has no mark yet. */
+export const saveMarksInput = z.strictObject({
+  sectionId: z.string().min(1).max(40),
+  paperId: z.string().min(1).max(40),
+  marks: z.record(z.string().min(1).max(40), markValue),
+});
+
+export const gradingInput = z.strictObject({
+  bands: z
+    .array(z.strictObject({ min: z.number().min(0).max(100), grade: required(20, 'Grade') }))
+    .min(1)
+    .max(20)
+    .refine((b) => b.some((x) => x.min === 0), 'One grade must start at 0%.')
+    .refine((b) => new Set(b.map((x) => x.min)).size === b.length, 'Two grades start at the same percentage.'),
+  passPercent: z.number().min(0).max(100),
+});
+
+export const publishExamInput = z.strictObject({ confirmIncomplete: z.boolean().default(false) });
+
 // ── settings ──
 export const settingsInput = z.strictObject({
   schoolName: required(120, 'School name').optional(),
@@ -330,3 +371,4 @@ export type CreateStudentInput = z.infer<typeof createStudentInput>;
 export type ImportStudentsInput = z.infer<typeof importStudentsInput>;
 export type UpdateStudentInput = z.infer<typeof updateStudentInput>;
 export type SettingsInput = z.infer<typeof settingsInput>;
+export type ExamInput = z.infer<typeof examInput>;

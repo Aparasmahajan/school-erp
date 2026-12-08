@@ -10,6 +10,11 @@ import { CheckIn } from './pages/CheckIn';
 import { Classes } from './pages/Classes';
 import { Dashboard } from './pages/Dashboard';
 import { Family } from './pages/Family';
+import { ExamDetail } from './pages/ExamDetail';
+import { ExamResults } from './pages/ExamResults';
+import { Exams } from './pages/Exams';
+import { MarksSheet } from './pages/MarksSheet';
+import { ReportCard } from './pages/ReportCard';
 import { ForgotPassword } from './pages/ForgotPassword';
 import { Login } from './pages/Login';
 import { ResetPassword } from './pages/ResetPassword';
@@ -71,6 +76,11 @@ export function App() {
           <Route path="settings" element={<Settings />} />
           <Route path="messages" element={<Messages />} />
           <Route path="account" element={<Account />} />
+          <Route path="exams" element={<Exams />} />
+          <Route path="exams/:id" element={<ExamDetail />} />
+          <Route path="exams/:id/marks" element={<MarksSheet />} />
+          <Route path="exams/:id/results" element={<ExamResults />} />
+          <Route path="report-card/:studentId" element={<ReportCard />} />
           <Route
             path="*"
             element={

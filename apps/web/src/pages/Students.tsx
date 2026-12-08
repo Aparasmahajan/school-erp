@@ -175,6 +175,7 @@ export function Students() {
 function Profile({ id, onClose, onEdit }: { id: string; onClose: () => void; onEdit: (s: StudentDetail) => void }) {
   const q = useQuery({ queryKey: ['student', id], queryFn: () => api<{ student: StudentDetail }>(`/api/students/${id}`) });
   const s = q.data?.student;
+  const access = useAccess();
   const [loginFor, setLoginFor] = useState<{ guardian: Guardian; login?: ParentLogin; remove?: boolean } | null>(null);
   const [loginDone, setLoginDone] = useState<{ name: string; email: string; url: string | null; linked: boolean; sent: SentTo | null } | null>(null);
   const [resetFor, setResetFor] = useState<{ guardian: Guardian; login: ParentLogin } | null>(null);
@@ -275,11 +276,18 @@ function Profile({ id, onClose, onEdit }: { id: string; onClose: () => void; onE
               <dd style={{ margin: 0 }} className="num">{s.joinedOn || '—'}</dd>
             </dl>
 
-            {s.canEdit && (
-              <button type="button" className="btn" onClick={() => onEdit(s)}>
-                Edit details
-              </button>
-            )}
+            <div className="row-center">
+              {s.canEdit && (
+                <button type="button" className="btn" onClick={() => onEdit(s)}>
+                  Edit details
+                </button>
+              )}
+              {access.wider('exams.view') && (
+                <Link to={`/report-card/${s.id}`} className="btn">
+                  <Icon name="exam" size={18} /> Report card
+                </Link>
+              )}
+            </div>
           </>
         )}
       </section>

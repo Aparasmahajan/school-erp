@@ -8,11 +8,12 @@ const teacher7B: Actor = {
   roles: ['CLASS_TEACHER', 'SUBJECT_TEACHER'],
   classTeacherOf: ['sec_7b'],
   teaches: ['sec_8a'],
+  teachesSubjects: [{ sectionId: 'sec_8a', subject: 'Science' }],
   children: [],
 };
 
-const parent: Actor = { userId: 'usr_parent', roles: ['PARENT'], classTeacherOf: [], teaches: [], children: ['stu_diya'] };
-const principal: Actor = { userId: 'usr_anita', roles: ['PRINCIPAL'], classTeacherOf: [], teaches: [], children: [] };
+const parent: Actor = { userId: 'usr_parent', roles: ['PARENT'], classTeacherOf: [], teaches: [], teachesSubjects: [], children: ['stu_diya'] };
+const principal: Actor = { userId: 'usr_anita', roles: ['PRINCIPAL'], classTeacherOf: [], teaches: [], teachesSubjects: [], children: [] };
 
 describe('reach is checked against the target, not just the role', () => {
   it('a class teacher reaches students in their own section only', () => {
@@ -55,5 +56,30 @@ describe('reach is checked against the target, not just the role', () => {
   it('hasCapability is for menus only and reports any reach', () => {
     expect(hasCapability(teacher7B, 'attendance.mark', grants)).toBe(true);
     expect(hasCapability(parent, 'attendance.mark', grants)).toBe(false);
+  });
+});
+
+describe('marks are covered per subject', () => {
+  const sheet = (sectionId: string, subject: string) => ({ kind: 'subject' as const, sectionId, subject });
+
+  it('a subject teacher enters only the subject they teach in that section', () => {
+    expect(can(teacher7B, 'exams.marks', sheet('sec_8a', 'science '), grants)).toBe(true);
+    expect(can(teacher7B, 'exams.marks', sheet('sec_8a', 'Mathematics'), grants)).toBe(false);
+    expect(can(teacher7B, 'exams.marks', sheet('sec_9c', 'Science'), grants)).toBe(false);
+  });
+
+  it('a class teacher enters any subject of their own class', () => {
+    expect(can(teacher7B, 'exams.marks', sheet('sec_7b', 'Mathematics'), grants)).toBe(true);
+  });
+
+  it('a parent sees results (only published ones, checked by the route) but never enters marks', () => {
+    expect(can(parent, 'exams.view', { kind: 'student', studentId: 'stu_diya', sectionId: 'sec_7b' }, grants)).toBe(true);
+    expect(can(parent, 'exams.marks', sheet('sec_7b', 'Science'), grants)).toBe(false);
+  });
+
+  it('publishing and changing published marks are whole-school only', () => {
+    expect(can(teacher7B, 'exams.publish', { kind: 'school' }, grants)).toBe(false);
+    expect(can(teacher7B, 'exams.amend', sheet('sec_7b', 'Science'), grants)).toBe(false);
+    expect(can(principal, 'exams.amend', sheet('sec_7b', 'Science'), grants)).toBe(true);
   });
 });

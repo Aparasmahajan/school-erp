@@ -266,6 +266,59 @@ export interface MessageRow {
   updatedAt: string;
 }
 
+export type ExamStatus = 'DRAFT' | 'PUBLISHED';
+
+/**
+ * An exam (Unit test 1, Half-yearly, Annual…) for some classes. While DRAFT only staff see
+ * it; PUBLISHED shows results to parents and locks marks (changing them then needs
+ * `exams.amend`).
+ */
+export interface ExamRow {
+  id: string;
+  name: string;
+  /** The academic year it belongs to, e.g. 2026-27 (from the start date). */
+  academicYear: string;
+  classIds: string[] | null;
+  startDate: string;
+  endDate: string;
+  status: ExamStatus;
+  publishedAt: string;
+  publishedBy: string;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** One subject of an exam for one class: its maximum marks and (optionally) its date. */
+export interface ExamPaperRow {
+  id: string;
+  examId: string;
+  classId: string;
+  subject: string;
+  maxMarks: number | null;
+  date: string;
+  sortOrder: number | null;
+}
+
+/** A mark: a number from 0 to the paper's maximum, AB (absent) or EX (exempt, left out of totals). */
+export type MarkValue = number | 'AB' | 'EX';
+
+/**
+ * The marks of one paper for one section: one row, like an attendance register, so a
+ * section's sheet is one read and one write.
+ */
+export interface MarksRow {
+  id: string;
+  examId: string;
+  paperId: string;
+  sectionId: string;
+  marks: Record<string, MarkValue> | null;
+  enteredBy: string;
+  enteredAt: string;
+  updatedBy: string;
+  updatedAt: string;
+}
+
 export interface AuditRow {
   id: string;
   at: string;
@@ -297,6 +350,9 @@ export interface Tables {
   fee_receipts: FeeReceiptRow;
   leave_requests: LeaveRow;
   messages: MessageRow;
+  exams: ExamRow;
+  exam_papers: ExamPaperRow;
+  marks: MarksRow;
 }
 
 export type TableName = keyof Tables;
@@ -376,6 +432,19 @@ export const TABLES: SchemaSpec<Tables> = {
     studentId: 'string', userId: 'string', refKey: 'string', params: 'json', status: 'string',
     attempts: 'number', sendAfter: 'string', sentAt: 'string', providerRef: 'string',
     error: 'string', createdBy: 'string', createdAt: 'string', updatedAt: 'string',
+  },
+  exams: {
+    id: 'string', name: 'string', academicYear: 'string', classIds: 'json', startDate: 'string',
+    endDate: 'string', status: 'string', publishedAt: 'string', publishedBy: 'string',
+    createdBy: 'string', createdAt: 'string', updatedAt: 'string',
+  },
+  exam_papers: {
+    id: 'string', examId: 'string', classId: 'string', subject: 'string', maxMarks: 'number',
+    date: 'string', sortOrder: 'number',
+  },
+  marks: {
+    id: 'string', examId: 'string', paperId: 'string', sectionId: 'string', marks: 'json',
+    enteredBy: 'string', enteredAt: 'string', updatedBy: 'string', updatedAt: 'string',
   },
 };
 

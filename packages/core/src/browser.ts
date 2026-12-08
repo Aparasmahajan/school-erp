@@ -20,3 +20,4 @@ export * from './settings';
 export * from './studentImport';
 export * from './fees';
 export * from './leave';
+export * from './exams';

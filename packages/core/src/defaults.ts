@@ -32,6 +32,8 @@ const DEFAULTS: Record<RoleKey, Partial<Record<CapabilityId, Reach>>> = {
     'parents.manage': 'SCHOOL',
     'fees.remind': 'SCHOOL',
     'messages.view': 'SCHOOL',
+    'exams.view': 'SCHOOL',
+    'exams.manage': 'SCHOOL',
   },
   ACCOUNTANT: {
     'students.view': 'SCHOOL',
@@ -54,6 +56,8 @@ const DEFAULTS: Record<RoleKey, Partial<Record<CapabilityId, Reach>>> = {
     'leave.apply': 'SELF',
     'leave.student': 'OWN_CLASS',
     'leave.approve_student': 'OWN_CLASS',
+    'exams.view': 'OWN_CLASS',
+    'exams.marks': 'OWN_CLASS',
     'staff_attendance.mark': 'SELF',
     'staff_attendance.view': 'SELF',
     'staff.view': 'SELF',
@@ -62,6 +66,8 @@ const DEFAULTS: Record<RoleKey, Partial<Record<CapabilityId, Reach>>> = {
     'leave.apply': 'SELF',
     'students.view': 'OWN_SECTIONS',
     'attendance.view': 'OWN_SECTIONS',
+    'exams.view': 'OWN_SECTIONS',
+    'exams.marks': 'OWN_SECTIONS',
     'staff_attendance.mark': 'SELF',
     'staff_attendance.view': 'SELF',
     'staff.view': 'SELF',
@@ -71,6 +77,7 @@ const DEFAULTS: Record<RoleKey, Partial<Record<CapabilityId, Reach>>> = {
     'attendance.view': 'OWN_CHILD',
     'fees.view': 'OWN_CHILD',
     'leave.student': 'OWN_CHILD',
+    'exams.view': 'OWN_CHILD',
   },
 };
 
