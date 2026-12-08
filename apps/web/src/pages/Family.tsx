@@ -1,14 +1,17 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
 import { formatInr, type MarkStatus } from '@school/core/browser';
 import { api } from '../lib/api';
 import { longDate, pct, shortDate } from '../lib/format';
-import { useMe } from '../lib/session';
+import { useAccess, useMe } from '../lib/session';
+import type { StudentResults } from '../lib/exams';
 import type { FamilyChild, FamilyData } from '../lib/types';
 import { Icon, type IconName } from '../components/Icon';
 import { ReceiptModal } from '../components/Receipt';
 import { Avatar, Empty, Notice, Page, Spinner } from '../components/ui';
 import { StatusBadge, StudentForm } from './Leave';
+import { ResultBadge } from './ExamResults';
 
 /** Colour + shape + word, the same four marks as the register. */
 const MARKS: Record<MarkStatus, { label: string; tone: string; icon: IconName }> = {
@@ -65,7 +68,40 @@ export function Family() {
   );
 }
 
+/** Published exam results: percentage, grade and a link to the report card. */
+function Results({ studentId }: { studentId: string }) {
+  const q = useQuery({ queryKey: ['report-card', studentId, ''], queryFn: () => api<StudentResults>(`/api/exams/students/${studentId}`) });
+  if (q.isPending) return <Spinner />;
+  if (q.error) return <p className="small muted">{q.error.message}</p>;
+  const exams = q.data?.exams ?? [];
+  return (
+    <div className="stack" style={{ gap: 12 }}>
+      <h3 className="family-h">Exam results</h3>
+      {exams.length === 0 && <p className="small muted">No results published yet.</p>}
+      {exams.length > 0 && (
+        <ul className="day-list one-col" aria-label="Exam results">
+          {exams.map((e) => (
+            <li key={e.id}>
+              <span>
+                <span className="small strong" style={{ display: 'block' }}>{e.name}</span>
+                <span className="tiny muted num">{pct(e.result.percent)}{e.result.grade && ` · Grade ${e.result.grade}`}</span>
+              </span>
+              <ResultBadge result={e.result} />
+            </li>
+          ))}
+        </ul>
+      )}
+      {exams.length > 0 && (
+        <Link to={`/report-card/${studentId}`} className="btn" style={{ alignSelf: 'flex-start' }}>
+          <Icon name="exam" size={18} /> Report card
+        </Link>
+      )}
+    </div>
+  );
+}
+
 function Child({ c, onReceipt, onLeave }: { c: FamilyChild; onReceipt: (id: string) => void; onLeave: () => void }) {
+  const access = useAccess();
   const a = c.attendance;
   const f = c.fees;
   return (
@@ -156,6 +192,8 @@ function Child({ c, onReceipt, onLeave }: { c: FamilyChild; onReceipt: (id: stri
             <p className="tiny muted">Pay at the school office. Online payment isn't available yet.</p>
           </div>
         )}
+
+        {access.can('exams.view') && <Results studentId={c.id} />}
 
         {c.leave && (
           <div className="stack" style={{ gap: 12 }}>

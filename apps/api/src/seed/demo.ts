@@ -19,6 +19,7 @@ import type { Store } from '../store';
 import { seedBase } from './base';
 import { seedDemoFees } from './demoFees';
 import { seedDemoLeave } from './demoLeave';
+import { seedDemoExams } from './demoExams';
 
 /**
  * A believable demo school for development and screenshots. Refused in production by the
@@ -218,4 +219,16 @@ export async function seedDemo(store: Store): Promise<void> {
 
   // ── leave ──
   await seedDemoLeave({ store, today, students, section7B: secByLabel.get('7-B')!, userId: (email) => byEmail.get(email)!.id });
+
+  // ── exams ──
+  await seedDemoExams({
+    store,
+    random: rand.next,
+    today,
+    academicYearStart: settingRows.find((r) => r.id === 'academicYearStart')?.value || `${today.slice(0, 4)}-04-01`,
+    classes,
+    sections,
+    students,
+    userId: (email) => byEmail.get(email)!.id,
+  });
 }

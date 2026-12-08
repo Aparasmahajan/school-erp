@@ -33,6 +33,12 @@ const GROUPS: { title?: string; items: Item[] }[] = [
         icon: 'leave',
         show: (a) => a.can('leave.apply') || a.can('leave.student') || a.can('leave.approve_student') || a.can('leave.approve_staff'),
       },
+      {
+        to: '/exams',
+        label: 'Exams',
+        icon: 'exam',
+        show: (a) => a.wider('exams.view') || a.can('exams.marks') || a.can('exams.manage'),
+      },
       { to: '/classes', label: 'Classes & sections', icon: 'classes', show: (a) => a.can('classes.manage') },
     ],
   },

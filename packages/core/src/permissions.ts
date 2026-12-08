@@ -10,6 +10,8 @@ export interface Actor {
   classTeacherOf: string[];
   /** Section ids this person teaches a subject in. */
   teaches: string[];
+  /** The subjects they teach, per section (subject names as stored on teaching rows). */
+  teachesSubjects: { sectionId: string; subject: string }[];
   /** Student ids whose guardian record is linked to this login. */
   children: string[];
   /** Set only for student logins (not used in v1). */
@@ -21,6 +23,8 @@ export type Target =
   | { kind: 'school' }
   | { kind: 'section'; sectionId: string }
   | { kind: 'student'; studentId: string; sectionId: string }
+  /** One subject in one section, e.g. a marks sheet. */
+  | { kind: 'subject'; sectionId: string; subject: string }
   | { kind: 'user'; userId: string };
 
 export interface Grant {
@@ -36,10 +40,18 @@ export function covers(actor: Actor, reach: Reach, target: Target): boolean {
       return true;
     case 'OWN_CLASS':
       return (
-        (target.kind === 'section' || target.kind === 'student') &&
+        (target.kind === 'section' || target.kind === 'student' || target.kind === 'subject') &&
         actor.classTeacherOf.includes(target.sectionId)
       );
     case 'OWN_SECTIONS':
+      if (target.kind === 'subject') {
+        // A subject is covered only for the teacher of THAT subject (or the class teacher).
+        const subject = target.subject.trim().toLowerCase();
+        return (
+          actor.classTeacherOf.includes(target.sectionId) ||
+          actor.teachesSubjects.some((t) => t.sectionId === target.sectionId && t.subject.trim().toLowerCase() === subject)
+        );
+      }
       return (
         (target.kind === 'section' || target.kind === 'student') &&
         (actor.teaches.includes(target.sectionId) || actor.classTeacherOf.includes(target.sectionId))

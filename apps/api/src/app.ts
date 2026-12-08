@@ -8,6 +8,7 @@ import { Notifier } from './notify/notifier';
 import { sendersFromConfig } from './notify/senders';
 import { attendanceRoutes } from './routes/attendance';
 import { authRoutes } from './routes/auth';
+import { examsRoutes } from './routes/exams';
 import { classesRoutes } from './routes/classes';
 import { dashboardRoutes } from './routes/dashboard';
 import { feesRoutes } from './routes/fees';
@@ -83,6 +84,7 @@ export function createApp(input: Omit<Deps, 'notifier'> & { notifier?: Notifier 
   app.route('/api/guardians', guardiansRoutes(deps));
   app.route('/api/family', familyRoutes(deps));
   app.route('/api/messages', messagesRoutes(deps));
+  app.route('/api/exams', examsRoutes(deps));
 
   app.onError((err, c) => {
     if (err instanceof HttpError) return c.json({ error: err.message, ...(err.details ?? {}) }, err.status);

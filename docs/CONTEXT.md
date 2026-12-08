@@ -130,6 +130,14 @@ Built (v0.1):
   the API process (`apps/api/src/notify/`, `/api/messages`). Each message is checked again
   just before sending. Keys live in `.env`; only counts, kind and channel reach the audit
   trail. See `NOTIFICATIONS.md`.
+- Exams: exams, papers per class, one marks row per paper per section (`marks.marks` JSON
+  like an attendance register). Results are worked out from marks on every request
+  (`packages/core/src/exams.ts`), never stored. `exams.marks` at OWN_SECTIONS covers only the
+  subjects a teacher teaches (`subject` targets in `permissions.ts`). Drafts are staff-only;
+  parents see published results and report cards. Grade bands live in settings rows
+  `exams.gradeBands` / `exams.passPercent`.
+- Password reset by a one-hour, one-time link to the account's own email or phone; change
+  password and "sign out everywhere" (`users.sessionVersion`) on My account.
 - New capabilities reach schools whose roles matrix was saved earlier: `loadGrants` applies
   defaults for capabilities missing from the `roles.knownCapabilities` setting.
 - Dashboard, school settings, demo school for development.

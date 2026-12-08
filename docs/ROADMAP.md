@@ -48,7 +48,15 @@ tables to `tables.ts` (new columns at the end only), and routes guarded the same
 
 ## Then
 
-- Exams and marks, report cards (publish behind a sensitive capability).
+- ~~Exams and marks, report cards~~ **Built**: exams per set of classes with papers (subject,
+  maximum marks, date) per class; one marks sheet per paper per section, entered by that
+  subject's teacher or the class teacher (`exams.marks`, subject-level OWN_SECTIONS); grades
+  from bands the school edits (CBSE A1–E and 33% by default); section results; a printable
+  report card per exam or for the whole year side by side. Publishing (`exams.publish`)
+  shows results to parents on "My children" and locks marks; changing them then needs
+  `exams.amend` and is recorded with old and new marks. Not yet: weighted final results
+  (e.g. UT 10% + HY 30% + Annual 60%), co-scholastic grades and remarks, ranks, a message
+  to parents when results are published, publishing one class at a time.
 - Timetable; period-wise attendance for subject teachers (`OWN_SECTIONS` mark reach).
 - Audit log viewer for the principal.
 - Suspicious check-in flags (see GEOFENCED_ATTENDANCE.md).

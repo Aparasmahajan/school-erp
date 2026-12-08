@@ -34,6 +34,11 @@ export const CAPABILITY_IDS = [
   'parents.manage',
   'fees.remind',
   'messages.view',
+  'exams.view',
+  'exams.manage',
+  'exams.marks',
+  'exams.publish',
+  'exams.amend',
 ] as const;
 
 export type CapabilityId = (typeof CAPABILITY_IDS)[number];
@@ -76,6 +81,13 @@ export const CAPABILITIES: CapabilityDef[] = [
   { id: 'parents.manage', label: 'Give parents a login or remove it', module: 'Students', allowed: SCHOOL_ONLY, sensitive: true },
   { id: 'fees.remind', label: 'Send fee reminders to parents', module: 'Fees', allowed: SCHOOL_ONLY },
   { id: 'messages.view', label: 'See messages sent to parents and staff, resend failed ones', module: 'Administration', allowed: SCHOOL_ONLY },
+  // A parent (OWN_CHILD) sees only published results; staff see drafts too.
+  { id: 'exams.view', label: 'See exam marks and results', module: 'Exams', allowed: ['SCHOOL', 'OWN_CLASS', 'OWN_SECTIONS', 'OWN_CHILD', 'NONE'] },
+  { id: 'exams.manage', label: 'Set up exams, subjects and grade bands', module: 'Exams', allowed: SCHOOL_ONLY },
+  // OWN_SECTIONS here means the subjects the person teaches in a section (any subject in their own class).
+  { id: 'exams.marks', label: 'Enter marks', module: 'Exams', allowed: ['SCHOOL', 'OWN_CLASS', 'OWN_SECTIONS', 'NONE'] },
+  { id: 'exams.publish', label: 'Publish results to parents', module: 'Exams', allowed: SCHOOL_ONLY, sensitive: true },
+  { id: 'exams.amend', label: 'Change marks after results are published', module: 'Exams', allowed: SCHOOL_ONLY, sensitive: true },
 ];
 
 /**

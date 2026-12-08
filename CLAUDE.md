@@ -16,7 +16,7 @@ problems found in the previous ERP that this project must not repeat.
 
 - `packages/core`: shared source, imported directly (no build step): `tables.ts` (schema),
   `codec.ts`, `capabilities.ts`, `reach.ts`, `permissions.ts`, `defaults.ts`, `geo.ts`,
-  `schemas.ts`, `settings.ts`, `util.ts`.
+  `schemas.ts`, `settings.ts`, `util.ts`, `fees.ts`, `exams.ts` (grades, results).
 - `apps/api/src`: `app.ts` (wiring), `auth/` (middleware, tokens, passwords),
   `context.ts` (Actor, guard, audit), `routes/`, `store/` (Sheets, memory/file), `seed/`.
 - `apps/web/src`: `pages/`, `components/` (Shell, ui, Icon), `lib/` (api, session, geo, types),
