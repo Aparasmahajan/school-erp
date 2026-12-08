@@ -9,8 +9,12 @@ tables to `tables.ts` (new columns at the end only), and routes guarded the same
    `POST /api/students/import`). CSV file or cells pasted from Google Sheets/Excel, column
    matching, a dry-run check with per-row problems, all-or-nothing save (up to 1,000 rows),
    one audit entry. Not yet: reading a Google Sheet by link, or .xlsx files directly.
-2. **Fees**: fee heads, term dues, collection counter with receipts (designed on the
-   canvas), day book, overdue list, concessions behind a sensitive capability.
+2. ~~Fees~~ **Built**: fee heads; charges per class, whole school or one student; collection
+   counter with partial payments and printable receipts (`SPS/26-27/00042`, never reused);
+   day book by payment mode; overdue list (class teachers see their class); concessions
+   and receipt cancellation behind sensitive capabilities. Whole rupees only. Not yet:
+   automatic late fees, a waiver request/approval flow, transport routes as their own
+   module, online payment, fee reminders (see Notifications), parent view (Parent logins).
 3. **Leave**: staff and student leave requests with approval; approved student leave
    pre-fills "Leave" in the register.
 4. **Parent logins**: link a guardian row to a user (`guardians.userId`); `OWN_CHILD` reach

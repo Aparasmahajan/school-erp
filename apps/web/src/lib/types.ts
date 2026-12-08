@@ -157,3 +157,94 @@ export interface RolesData {
   grants: Grant[];
   protected: Grant[];
 }
+
+// ── fees ──
+
+export interface FeeDue {
+  itemId: string;
+  headId: string;
+  headName: string;
+  label: string;
+  dueDate: string;
+  individual: boolean;
+  amount: number;
+  concession: number;
+  concessionReason: string;
+  paid: number;
+  outstanding: number;
+  status: 'overdue' | 'due' | 'paid' | 'waived';
+}
+
+export interface FeeAccount {
+  student: { id: string; name: string; admissionNo: string; sectionLabel: string; rollNo: number | null; status: 'ACTIVE' | 'LEFT' };
+  guardians: { name: string; relation: string; phone: string }[];
+  dues: FeeDue[];
+  totals: { outstanding: number; overdue: number; oldestOverdue: string };
+  receipts: { id: string; receiptNo: string; date: string; amount: number; modeLabel: string; cancelled: boolean }[];
+  today: string;
+  can: { collect: boolean; concession: boolean; charge: boolean };
+}
+
+export interface FeeReceipt {
+  id: string;
+  receiptNo: string;
+  date: string;
+  createdAt: string;
+  amount: number;
+  amountInWords: string;
+  mode: string;
+  modeLabel: string;
+  reference: string;
+  paidBy: string;
+  lines: { itemId: string; label: string; amount: number }[];
+  receivedBy: string;
+  student: { id: string; name: string; admissionNo: string; sectionLabel: string; rollNo: number | null };
+  school: { name: string };
+  cancelled: { at: string; by: string; reason: string } | null;
+}
+
+export interface DayBook {
+  date: string;
+  today: string;
+  total: number;
+  count: number;
+  byMode: Record<string, number>;
+  receipts: FeeReceipt[];
+}
+
+export interface OverdueRow {
+  studentId: string;
+  name: string;
+  admissionNo: string;
+  sectionLabel: string;
+  rollNo: number | null;
+  overdue: number;
+  outstanding: number;
+  oldestOverdue: string;
+  items: number;
+  guardianName: string;
+  guardianPhone: string;
+}
+
+export interface FeeHead {
+  id: string;
+  name: string;
+  sortOrder: number | null;
+  active: boolean;
+}
+
+export interface FeeItem {
+  id: string;
+  headId: string;
+  headName: string;
+  label: string;
+  classId: string;
+  className: string;
+  amount: number;
+  dueDate: string;
+  active: boolean;
+  hasPayments: boolean;
+  students: number;
+  collected: number;
+  outstanding: number;
+}

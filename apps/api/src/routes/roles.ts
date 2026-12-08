@@ -9,7 +9,7 @@ import {
   roleLabel,
   type Grant,
 } from '@school/core';
-import { SCHOOL, activeRolesOf, audit, guard, loadGrants, type AppEnv, type Deps } from '../context';
+import { SCHOOL, activeRolesOf, audit, guard, loadGrants, markCapabilitiesKnown, type AppEnv, type Deps } from '../context';
 import { badRequest } from '../lib/errors';
 import { readBody } from '../lib/http';
 
@@ -58,7 +58,10 @@ export function rolesRoutes({ store }: Deps) {
 
     const before = await loadGrants(store);
     const rows = [...next.values()].map((gr) => ({ id: newId('rg'), ...gr }));
-    await store.exclusive(() => store.replaceAll('role_grants', rows));
+    await store.exclusive(async () => {
+      await store.replaceAll('role_grants', rows);
+      await markCapabilitiesKnown(store, g.actor.userId);
+    });
 
     const beforeKeys = new Map(before.map((b) => [key(b), b.reach]));
     const changes = [...new Set([...beforeKeys.keys(), ...next.keys()])]

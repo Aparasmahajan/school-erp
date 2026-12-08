@@ -4,6 +4,7 @@ import { REACHES } from './reach';
 import { ROLE_KEYS } from './roles';
 import { isIsoDate } from './dates';
 import { IMPORT_FIELD_KEYS, IMPORT_MAX_ROWS } from './studentImport';
+import { MAX_FEE_AMOUNT, PAYMENT_MODE_KEYS } from './fees';
 
 /**
  * Request bodies. Every schema is STRICT: an unknown field (say `actorId` or `markedBy`)
@@ -175,6 +176,70 @@ export const checkInput = z.strictObject({
   lng,
   accuracyM: z.number().min(0).max(100_000),
 });
+
+// ── fees ──
+const rupees = z
+  .number()
+  .int('Use whole rupees.')
+  .min(1, 'The amount must be at least ₹1.')
+  .max(MAX_FEE_AMOUNT, 'That amount is too large; check it.');
+const id = z.string().min(1).max(40);
+
+export const feeHeadInput = z.strictObject({
+  name: required(60, 'Name'),
+  sortOrder: z.number().int().min(0).max(999).nullable().default(null),
+});
+
+export const updateFeeHeadInput = z.strictObject({
+  name: required(60, 'Name').optional(),
+  sortOrder: z.number().int().min(0).max(999).nullable().optional(),
+  active: z.boolean().optional(),
+});
+
+/** A charge for one class, the whole school (no classId, no studentId) or one student. */
+export const feeItemInput = z
+  .strictObject({
+    headId: id,
+    label: required(80, 'Label'),
+    classId: z.string().max(40).default(''),
+    studentId: z.string().max(40).default(''),
+    amount: rupees,
+    dueDate: isoDate,
+  })
+  .refine((v) => !(v.classId && v.studentId), 'Charge a class or one student, not both.');
+
+export const updateFeeItemInput = z.strictObject({
+  label: required(80, 'Label').optional(),
+  amount: rupees.optional(),
+  dueDate: isoDate.optional(),
+  active: z.boolean().optional(),
+});
+
+export const collectFeeInput = z.strictObject({
+  studentId: id,
+  lines: z
+    .array(z.strictObject({ itemId: id, amount: rupees }))
+    .min(1, 'Tick at least one item to collect.')
+    .max(50)
+    .refine((ls) => new Set(ls.map((l) => l.itemId)).size === ls.length, 'Each item can appear only once on a receipt.'),
+  mode: z.enum(PAYMENT_MODE_KEYS),
+  reference: trimmed(80).default(''),
+  paidBy: required(120, 'Who paid'),
+});
+
+export const cancelReceiptInput = z.strictObject({
+  reason: required(200, 'A reason'),
+});
+
+/** Sets the concession on one charge for one student. 0 removes it. */
+export const concessionInput = z
+  .strictObject({
+    studentId: id,
+    itemId: id,
+    amount: z.number().int('Use whole rupees.').min(0).max(MAX_FEE_AMOUNT),
+    reason: trimmed(200).default(''),
+  })
+  .refine((v) => v.amount === 0 || v.reason.length > 0, { message: 'Give a reason for the concession.', path: ['reason'] });
 
 // ── settings ──
 export const settingsInput = z.strictObject({

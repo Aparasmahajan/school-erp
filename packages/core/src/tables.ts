@@ -151,6 +151,66 @@ export interface StaffAttendanceRow {
   checkOutZoneId: string;
 }
 
+/** A kind of fee: Tuition, Transport, Annual charges, Late fee… */
+export interface FeeHeadRow {
+  id: string;
+  name: string;
+  sortOrder: number | null;
+  active: boolean;
+}
+
+/**
+ * One charge. For a whole class (`classId`), the whole school (both empty) or one student
+ * (`studentId`, e.g. a transport month or a late fee). Amounts are whole rupees.
+ */
+export interface FeeItemRow {
+  id: string;
+  headId: string;
+  label: string;
+  classId: string;
+  studentId: string;
+  amount: number | null;
+  dueDate: string;
+  active: boolean;
+  createdBy: string;
+  createdAt: string;
+}
+
+/** Reduces what one student owes for one charge. A full waiver is a concession of the whole amount. */
+export interface FeeConcessionRow {
+  id: string;
+  itemId: string;
+  studentId: string;
+  amount: number | null;
+  reason: string;
+  grantedBy: string;
+  grantedAt: string;
+}
+
+export interface ReceiptLine {
+  itemId: string;
+  label: string;
+  amount: number;
+}
+
+/** Never deleted: a mistake is cancelled with a reason, and the number is not reused. */
+export interface FeeReceiptRow {
+  id: string;
+  receiptNo: string;
+  studentId: string;
+  date: string;
+  amount: number | null;
+  mode: string;
+  reference: string;
+  paidBy: string;
+  lines: ReceiptLine[] | null;
+  receivedBy: string;
+  createdAt: string;
+  cancelledAt: string;
+  cancelledBy: string;
+  cancelReason: string;
+}
+
 export interface AuditRow {
   id: string;
   at: string;
@@ -176,6 +236,10 @@ export interface Tables {
   geofences: GeofenceRow;
   staff_attendance: StaffAttendanceRow;
   audit: AuditRow;
+  fee_heads: FeeHeadRow;
+  fee_items: FeeItemRow;
+  fee_concessions: FeeConcessionRow;
+  fee_receipts: FeeReceiptRow;
 }
 
 export type TableName = keyof Tables;
@@ -228,6 +292,21 @@ export const TABLES: SchemaSpec<Tables> = {
   audit: {
     id: 'string', at: 'string', actorId: 'string', action: 'string', entity: 'string',
     entityId: 'string', before: 'json', after: 'json',
+  },
+  // New tables go after the existing ones, like new columns.
+  fee_heads: { id: 'string', name: 'string', sortOrder: 'number', active: 'boolean' },
+  fee_items: {
+    id: 'string', headId: 'string', label: 'string', classId: 'string', studentId: 'string',
+    amount: 'number', dueDate: 'string', active: 'boolean', createdBy: 'string', createdAt: 'string',
+  },
+  fee_concessions: {
+    id: 'string', itemId: 'string', studentId: 'string', amount: 'number', reason: 'string',
+    grantedBy: 'string', grantedAt: 'string',
+  },
+  fee_receipts: {
+    id: 'string', receiptNo: 'string', studentId: 'string', date: 'string', amount: 'number',
+    mode: 'string', reference: 'string', paidBy: 'string', lines: 'json', receivedBy: 'string',
+    createdAt: 'string', cancelledAt: 'string', cancelledBy: 'string', cancelReason: 'string',
   },
 };
 

@@ -22,6 +22,11 @@ export const CAPABILITY_IDS = [
   'classes.manage',
   'roles.manage',
   'settings.manage',
+  'fees.view',
+  'fees.collect',
+  'fees.manage',
+  'fees.concession',
+  'fees.cancel',
 ] as const;
 
 export type CapabilityId = (typeof CAPABILITY_IDS)[number];
@@ -52,7 +57,19 @@ export const CAPABILITIES: CapabilityDef[] = [
   { id: 'classes.manage', label: 'Manage classes and class teachers', module: 'Administration', allowed: SCHOOL_ONLY },
   { id: 'roles.manage', label: 'Change roles and access', module: 'Administration', allowed: SCHOOL_ONLY, sensitive: true },
   { id: 'settings.manage', label: 'Change school settings', module: 'Administration', allowed: SCHOOL_ONLY },
+  { id: 'fees.view', label: 'See fee dues and receipts', module: 'Fees', allowed: ['SCHOOL', 'OWN_CLASS', 'OWN_CHILD', 'NONE'] },
+  { id: 'fees.collect', label: 'Collect fees and print receipts', module: 'Fees', allowed: SCHOOL_ONLY },
+  { id: 'fees.manage', label: 'Set fee heads and charges', module: 'Fees', allowed: SCHOOL_ONLY },
+  { id: 'fees.concession', label: 'Give fee concessions and waivers', module: 'Fees', allowed: SCHOOL_ONLY, sensitive: true },
+  { id: 'fees.cancel', label: 'Cancel fee receipts', module: 'Fees', allowed: SCHOOL_ONLY, sensitive: true },
 ];
+
+/**
+ * The capabilities that existed before the matrix learned to take in new ones. A school
+ * whose saved matrix predates a capability gets that capability's defaults (see
+ * `loadGrants`); one the school has since saved a decision about keeps its decision.
+ */
+export const ORIGINAL_CAPABILITY_IDS: readonly CapabilityId[] = CAPABILITY_IDS.slice(0, 13);
 
 export function capabilityDef(id: string): CapabilityDef | undefined {
   return CAPABILITIES.find((c) => c.id === id);

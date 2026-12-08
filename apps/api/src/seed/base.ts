@@ -1,4 +1,5 @@
 import { SETTING_KEYS, defaultGrants, defaultSettings, newId, type SchoolSettings } from '@school/core';
+import { markCapabilitiesKnown } from '../context';
 import type { Store } from '../store';
 
 export interface BaseSeedOptions {
@@ -37,6 +38,7 @@ export async function seedBase(
 
   if ((await store.all('role_grants')).length === 0) {
     await store.insert('role_grants', defaultGrants().map((g) => ({ id: newId('rg'), ...g })));
+    await markCapabilitiesKnown(store, 'setup');
   }
 
   if (!opts.principal) return { createdPrincipal: false };

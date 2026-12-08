@@ -11,7 +11,7 @@ import { z } from 'zod';
  */
 
 /** Bumped when the school storage schema changes; reported in heartbeats. */
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 const SAFE_KEYS = [
   'date', 'sectionId', 'classId', 'status', 'roles', 'role', 'present', 'absent', 'late', 'leave',

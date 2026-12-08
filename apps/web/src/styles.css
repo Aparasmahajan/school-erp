@@ -246,3 +246,34 @@ a { color: var(--accent-strong); }
 /* ── auth pages ── */
 .auth-card { width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 16px; padding: 28px; }
 .auth-card h1 { font-size: 24px; font-weight: 800; }
+
+/* ── fees ── */
+.seg button[aria-pressed='true'].pick { border-color: var(--accent); background: var(--accent); color: #fff; font-weight: 700; }
+.due-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 16px; border-bottom: 1px solid var(--line-soft); }
+.due-row.on { background: var(--accent-soft); }
+.due-row .what { flex: 1 1 220px; min-width: 0; }
+.due-row .amt { width: 120px; text-align: right; }
+.due-row .amt .input { text-align: right; }
+.due-total { display: flex; justify-content: space-between; align-items: baseline; padding: 14px 16px; font-weight: 800; font-size: 18px; }
+.pick-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: var(--radius-sm); overflow: hidden; }
+.pick-list button { width: 100%; min-height: 52px; display: flex; align-items: center; gap: 10px; padding: 8px 12px; border: 0; border-bottom: 1px solid var(--line-soft); background: var(--surface); font: inherit; text-align: left; cursor: pointer; }
+.pick-list li:last-child button { border-bottom: 0; }
+.pick-list button:hover, .pick-list button:focus-visible { background: var(--surface-2); }
+
+.receipt { border: 1px solid var(--line-strong); border-radius: var(--radius-sm); padding: 20px; display: flex; flex-direction: column; gap: 14px; background: #fff; color: #14202e; position: relative; }
+.receipt-head { display: flex; gap: 12px; align-items: center; padding-bottom: 12px; border-bottom: 2px solid var(--text); }
+.receipt-head .crest { width: 44px; height: 44px; }
+.receipt-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px; font-size: 13px; }
+.receipt table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.receipt td { padding: 6px 0; border-bottom: 1px dashed var(--line-strong); }
+.receipt td:last-child, .receipt th:last-child { text-align: right; }
+.receipt .total td { border-bottom: 0; border-top: 2px solid var(--text); font-weight: 800; font-size: 16px; padding-top: 10px; }
+.receipt-void { padding: 8px 12px; border: 2px solid var(--bad-text); color: var(--bad-text); border-radius: 8px; font-weight: 800; letter-spacing: 0.04em; }
+
+@media print {
+  body * { visibility: hidden; }
+  .print-area, .print-area * { visibility: visible; }
+  .print-area { position: absolute; left: 0; top: 0; width: 100%; border: 0; }
+  .modal-backdrop { position: static; background: none; padding: 0; }
+  .no-print { display: none !important; }
+}

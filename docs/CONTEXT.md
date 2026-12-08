@@ -116,6 +116,12 @@ Built (v0.1):
 - Student attendance: one save per class, past-day amendments need their own permission,
   audit trail.
 - Geofenced staff check-in/out, attendance zones, staff attendance view, late marking.
+- Bulk student import (CSV or pasted cells) with a per-row check before anything is saved.
+- Fees: structure, collection counter and receipts, day book, overdue list, concessions,
+  cancelled receipts. Dues are worked out from charges, concessions and receipts on every
+  request (`packages/core/src/fees.ts`); no stored balance.
+- New capabilities reach schools whose roles matrix was saved earlier: `loadGrants` applies
+  defaults for capabilities missing from the `roles.knownCapabilities` setting.
 - Dashboard, school settings, demo school for development.
 - Windows app shell (Tauri 2).
 

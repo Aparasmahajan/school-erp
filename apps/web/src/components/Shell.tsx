@@ -24,6 +24,15 @@ const GROUPS: { title?: string; items: Item[] }[] = [
     ],
   },
   {
+    title: 'Fees',
+    items: [
+      { to: '/fees', label: 'Collect fees', icon: 'rupee', show: (a) => a.can('fees.collect') },
+      { to: '/fees/day-book', label: 'Day book', icon: 'ledger', show: (a) => a.schoolWide('fees.view') || a.schoolWide('fees.collect') },
+      { to: '/fees/overdue', label: 'Overdue fees', icon: 'alert', show: (a) => a.can('fees.view') },
+      { to: '/fees/setup', label: 'Fee structure', icon: 'list', show: (a) => a.can('fees.manage') },
+    ],
+  },
+  {
     title: 'Staff',
     items: [
       { to: '/check-in', label: 'My check-in', icon: 'pin', show: (a) => a.can('staff_attendance.mark') },
@@ -90,7 +99,7 @@ export function Shell() {
               <div key={gi} className="nav">
                 {group.title && <p className="nav-group">{group.title}</p>}
                 {items.map((item) => (
-                  <NavLink key={item.to} to={item.to} end={item.to === '/'} onClick={() => setOpen(false)}>
+                  <NavLink key={item.to} to={item.to} end={item.to === '/' || item.to === '/fees'} onClick={() => setOpen(false)}>
                     <Icon name={item.icon} />
                     {item.label}
                   </NavLink>

@@ -11,4 +11,5 @@ export * from './util';
 export * from './schemas';
 export * from './settings';
 export * from './studentImport';
+export * from './fees';
 export * from './telemetry';

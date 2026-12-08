@@ -3,7 +3,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../lib/api';
 import { pct } from '../lib/format';
-import type { ClassInfo, Guardian, StudentDetail, StudentListItem } from '../lib/types';
+import { useAccess } from '../lib/session';
+import { formatInr } from '@school/core/browser';
+import type { ClassInfo, FeeAccount, Guardian, StudentDetail, StudentListItem } from '../lib/types';
 import { Icon } from '../components/Icon';
 import { Avatar, Empty, Modal, Notice, Page, Spinner } from '../components/ui';
 
@@ -221,6 +223,8 @@ function Profile({ id, onClose, onEdit }: { id: string; onClose: () => void; onE
               ))}
             </div>
 
+            <FeeLine id={s.id} />
+
             <dl style={{ margin: 0, display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '8px 16px', fontSize: 14 }}>
               <dt className="muted">Date of birth</dt>
               <dd style={{ margin: 0 }} className="num">{s.dob || '—'}</dd>
@@ -239,6 +243,35 @@ function Profile({ id, onClose, onEdit }: { id: string; onClose: () => void; onE
         )}
       </section>
     </aside>
+  );
+}
+
+/** What the student owes, for those who may see fees. */
+function FeeLine({ id }: { id: string }) {
+  const access = useAccess();
+  const q = useQuery({
+    queryKey: ['fees', 'student', id],
+    queryFn: () => api<FeeAccount>(`/api/fees/students/${id}`),
+    enabled: access.can('fees.view'),
+  });
+  const f = q.data;
+  if (!f) return null;
+  return (
+    <div className="row-center" style={{ justifyContent: 'space-between' }}>
+      <div>
+        <p className="tiny strong muted" style={{ letterSpacing: '0.06em', textTransform: 'uppercase' }}>Fees</p>
+        {f.totals.overdue > 0 ? (
+          <span className="badge badge-bad num"><Icon name="alert" size={14} /> {formatInr(f.totals.overdue)} overdue</span>
+        ) : f.totals.outstanding > 0 ? (
+          <span className="badge badge-muted num"><Icon name="clock" size={14} /> {formatInr(f.totals.outstanding)} due later</span>
+        ) : (
+          <span className="badge badge-ok"><Icon name="check" size={14} /> All paid</span>
+        )}
+      </div>
+      {f.can.collect && f.totals.outstanding > 0 && (
+        <Link className="btn" to={`/fees?student=${id}`}>Collect</Link>
+      )}
+    </div>
   );
 }
 
