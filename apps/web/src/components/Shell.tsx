@@ -20,6 +20,12 @@ const GROUPS: { title?: string; items: Item[] }[] = [
     items: [
       { to: '/students', label: 'Students', icon: 'students', show: (a) => a.can('students.view') },
       { to: '/attendance', label: 'Attendance', icon: 'attendance', show: (a) => a.can('attendance.view') || a.can('attendance.mark') },
+      {
+        to: '/leave',
+        label: 'Leave',
+        icon: 'leave',
+        show: (a) => a.can('leave.apply') || a.can('leave.student') || a.can('leave.approve_student') || a.can('leave.approve_staff'),
+      },
       { to: '/classes', label: 'Classes & sections', icon: 'classes', show: (a) => a.can('classes.manage') },
     ],
   },

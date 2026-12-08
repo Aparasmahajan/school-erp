@@ -120,6 +120,7 @@ Built (v0.1):
 - Fees: structure, collection counter and receipts, day book, overdue list, concessions,
   cancelled receipts. Dues are worked out from charges, concessions and receipts on every
   request (`packages/core/src/fees.ts`); no stored balance.
+- Leave for staff and students with approval, shown in the register and on staff attendance.
 - New capabilities reach schools whose roles matrix was saved earlier: `loadGrants` applies
   defaults for capabilities missing from the `roles.knownCapabilities` setting.
 - Dashboard, school settings, demo school for development.

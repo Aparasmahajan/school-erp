@@ -7,6 +7,7 @@ import { dateTime, longDate, pct } from '../lib/format';
 import { useMe } from '../lib/session';
 import type { AttendanceView, ClassInfo } from '../lib/types';
 import { Avatar, Empty, Notice, Page, Spinner } from '../components/ui';
+import { Icon } from '../components/Icon';
 
 const OPTIONS: { key: MarkStatus; label: string }[] = [
   { key: 'P', label: 'Present' },
@@ -80,7 +81,8 @@ function Register({ sectionId, date }: { sectionId: string; date: string }) {
   useEffect(() => {
     if (!data) return;
     const initial: Record<string, MarkStatus> = {};
-    for (const s of data.roster) initial[s.id] = data.record?.marks[s.id] ?? 'P';
+    // A saved register wins; otherwise approved leave starts as "Leave".
+    for (const s of data.roster) initial[s.id] = data.record?.marks[s.id] ?? (s.leave === 'APPROVED' && !data.record ? 'LV' : 'P');
     setMarks(initial);
   }, [data]);
 
@@ -146,6 +148,8 @@ function Register({ sectionId, date }: { sectionId: string; date: string }) {
                 <div className="who">
                   <p className="small strong">{s.name}</p>
                   <p className="tiny muted">{pct(s.attendancePct)} this year</p>
+                  {s.leave === 'APPROVED' && <span className="badge badge-info"><Icon name="check" size={12} /> Approved leave</span>}
+                  {s.leave === 'PENDING' && <span className="badge badge-warn"><Icon name="clock" size={12} /> Leave requested</span>}
                 </div>
                 <div className="seg" role="group" aria-label={`Status for ${s.name}`}>
                   {OPTIONS.map((o) => (

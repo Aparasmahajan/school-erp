@@ -5,6 +5,7 @@ import { ROLE_KEYS } from './roles';
 import { isIsoDate } from './dates';
 import { IMPORT_FIELD_KEYS, IMPORT_MAX_ROWS } from './studentImport';
 import { MAX_FEE_AMOUNT, PAYMENT_MODE_KEYS } from './fees';
+import { STAFF_LEAVE_TYPE_KEYS } from './leave';
 
 /**
  * Request bodies. Every schema is STRICT: an unknown field (say `actorId` or `markedBy`)
@@ -240,6 +241,40 @@ export const concessionInput = z
     reason: trimmed(200).default(''),
   })
   .refine((v) => v.amount === 0 || v.reason.length > 0, { message: 'Give a reason for the concession.', path: ['reason'] });
+
+// ── leave ──
+const leaveDates = {
+  fromDate: isoDate,
+  toDate: isoDate,
+};
+const datesInOrder = (v: { fromDate: string; toDate: string }) => v.fromDate <= v.toDate;
+const datesMessage = { message: 'The last day must be on or after the first day.', path: ['toDate'] };
+
+/** A member of staff applying for their own leave. Who it is for comes from the session. */
+export const staffLeaveInput = z
+  .strictObject({
+    ...leaveDates,
+    type: z.enum(STAFF_LEAVE_TYPE_KEYS),
+    reason: required(300, 'A reason'),
+  })
+  .refine(datesInOrder, datesMessage);
+
+export const studentLeaveInput = z
+  .strictObject({
+    studentId: z.string().min(1).max(40),
+    ...leaveDates,
+    reason: required(300, 'A reason'),
+  })
+  .refine(datesInOrder, datesMessage);
+
+export const decideLeaveInput = z
+  .strictObject({
+    decision: z.enum(['APPROVED', 'REJECTED']),
+    note: trimmed(300).default(''),
+  })
+  .refine((v) => v.decision === 'APPROVED' || v.note.length > 0, { message: 'Say why the leave is not approved.', path: ['note'] });
+
+export const emptyInput = z.strictObject({});
 
 // ── settings ──
 export const settingsInput = z.strictObject({

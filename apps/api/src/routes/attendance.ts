@@ -2,6 +2,8 @@ import { Hono } from 'hono';
 import {
   attendanceStats,
   countMarks,
+  coversDate,
+  isLive,
   isIsoDate,
   newId,
   percentPresent,
@@ -31,13 +33,14 @@ export function attendanceRoutes({ store, config }: Deps) {
   r.get('/', async (c) => {
     const g = guard(c);
     const sectionId = c.req.query('sectionId') ?? '';
-    const [settings, sections, classes, students, records, users] = await Promise.all([
+    const [settings, sections, classes, students, records, users, leave] = await Promise.all([
       getSettings(store, config),
       store.all('sections'),
       store.all('classes'),
       store.all('students'),
       store.all('attendance'),
       store.all('users'),
+      store.all('leave_requests'),
     ]);
     const today = todayIn(settings.timezone);
     const date = c.req.query('date') || today;
@@ -55,6 +58,12 @@ export function attendanceRoutes({ store, config }: Deps) {
     const inRecord = new Set(Object.keys(record?.marks ?? {}));
     const nameOf = new Map(users.map((u) => [u.id, u.name]));
 
+    const leaveOn = new Map<string, 'APPROVED' | 'PENDING'>();
+    for (const l of leave) {
+      if (l.kind !== 'STUDENT' || !isLive(l) || !coversDate(l, date)) continue;
+      if (l.status === 'APPROVED' || !leaveOn.has(l.studentId)) leaveOn.set(l.studentId, l.status as 'APPROVED' | 'PENDING');
+    }
+
     const roster = students
       .filter((s) => s.sectionId === section.id && (s.status === 'ACTIVE' || inRecord.has(s.id)))
       .sort((a, b) => (a.rollNo ?? 999) - (b.rollNo ?? 999) || a.firstName.localeCompare(b.firstName))
@@ -64,6 +73,8 @@ export function attendanceRoutes({ store, config }: Deps) {
         rollNo: s.rollNo,
         admissionNo: s.admissionNo,
         attendancePct: stats.get(s.id)?.pct ?? null,
+        // Approved leave pre-fills "Leave"; a request still waiting is only flagged. No reason here.
+        leave: leaveOn.get(s.id) ?? null,
       }));
 
     const mode =

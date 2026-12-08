@@ -15,8 +15,12 @@ tables to `tables.ts` (new columns at the end only), and routes guarded the same
    and receipt cancellation behind sensitive capabilities. Whole rupees only. Not yet:
    automatic late fees, a waiver request/approval flow, transport routes as their own
    module, online payment, fee reminders (see Notifications), parent view (Parent logins).
-3. **Leave**: staff and student leave requests with approval; approved student leave
-   pre-fills "Leave" in the register.
+3. ~~Leave~~ **Built**: staff apply for their own leave and the principal approves it
+   (nobody approves their own); class teachers and the office record student leave, approved
+   at once when the recorder may approve it. Approved student leave pre-fills "Leave" in an
+   unsaved register; waiting requests are flagged; staff attendance shows "On leave". Not
+   yet: leave balances per type, half days, a holiday calendar (only Sundays are skipped),
+   changing already-saved registers when leave is approved late, and notifying people.
 4. **Parent logins**: link a guardian row to a user (`guardians.userId`); `OWN_CHILD` reach
    already exists. Parent view of attendance and fees.
 5. **Notifications**: SMS/WhatsApp to guardians of absent students, fee reminders, invite

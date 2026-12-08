@@ -11,6 +11,7 @@ const DEFAULTS: Record<RoleKey, Partial<Record<CapabilityId, Reach>>> = {
   PRINCIPAL: {
     ...Object.fromEntries(CAPABILITY_IDS.map((c) => [c, 'SCHOOL'])),
     'staff_attendance.mark': 'SELF',
+    'leave.apply': 'SELF',
   },
   OFFICE_ADMIN: {
     'students.view': 'SCHOOL',
@@ -26,12 +27,15 @@ const DEFAULTS: Record<RoleKey, Partial<Record<CapabilityId, Reach>>> = {
     'settings.manage': 'SCHOOL',
     'fees.view': 'SCHOOL',
     'fees.collect': 'SCHOOL',
+    'leave.apply': 'SELF',
+    'leave.student': 'SCHOOL',
   },
   ACCOUNTANT: {
     'students.view': 'SCHOOL',
     'fees.view': 'SCHOOL',
     'fees.collect': 'SCHOOL',
     'fees.manage': 'SCHOOL',
+    'leave.apply': 'SELF',
     'staff_attendance.mark': 'SELF',
     'staff_attendance.view': 'SELF',
     'staff.view': 'SELF',
@@ -43,11 +47,15 @@ const DEFAULTS: Record<RoleKey, Partial<Record<CapabilityId, Reach>>> = {
     'attendance.mark': 'OWN_CLASS',
     'attendance.amend': 'OWN_CLASS',
     'fees.view': 'OWN_CLASS',
+    'leave.apply': 'SELF',
+    'leave.student': 'OWN_CLASS',
+    'leave.approve_student': 'OWN_CLASS',
     'staff_attendance.mark': 'SELF',
     'staff_attendance.view': 'SELF',
     'staff.view': 'SELF',
   },
   SUBJECT_TEACHER: {
+    'leave.apply': 'SELF',
     'students.view': 'OWN_SECTIONS',
     'attendance.view': 'OWN_SECTIONS',
     'staff_attendance.mark': 'SELF',
@@ -58,6 +66,7 @@ const DEFAULTS: Record<RoleKey, Partial<Record<CapabilityId, Reach>>> = {
     'students.view': 'OWN_CHILD',
     'attendance.view': 'OWN_CHILD',
     'fees.view': 'OWN_CHILD',
+    'leave.student': 'OWN_CHILD',
   },
 };
 

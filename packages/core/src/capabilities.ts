@@ -27,6 +27,10 @@ export const CAPABILITY_IDS = [
   'fees.manage',
   'fees.concession',
   'fees.cancel',
+  'leave.apply',
+  'leave.approve_staff',
+  'leave.student',
+  'leave.approve_student',
 ] as const;
 
 export type CapabilityId = (typeof CAPABILITY_IDS)[number];
@@ -62,6 +66,10 @@ export const CAPABILITIES: CapabilityDef[] = [
   { id: 'fees.manage', label: 'Set fee heads and charges', module: 'Fees', allowed: SCHOOL_ONLY },
   { id: 'fees.concession', label: 'Give fee concessions and waivers', module: 'Fees', allowed: SCHOOL_ONLY, sensitive: true },
   { id: 'fees.cancel', label: 'Cancel fee receipts', module: 'Fees', allowed: SCHOOL_ONLY, sensitive: true },
+  { id: 'leave.apply', label: 'Apply for own leave', module: 'Leave', allowed: ['SELF', 'NONE'] },
+  { id: 'leave.approve_staff', label: 'Approve staff leave', module: 'Leave', allowed: SCHOOL_ONLY, sensitive: true },
+  { id: 'leave.student', label: 'Record or request student leave', module: 'Leave', allowed: ['SCHOOL', 'OWN_CLASS', 'OWN_CHILD', 'NONE'] },
+  { id: 'leave.approve_student', label: 'Approve student leave', module: 'Leave', allowed: ['SCHOOL', 'OWN_CLASS', 'NONE'] },
 ];
 
 /**

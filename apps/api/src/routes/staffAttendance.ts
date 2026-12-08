@@ -3,6 +3,8 @@ import {
   STAFF_ROLE_KEYS,
   checkInput,
   checkZones,
+  coversDate,
+  leaveTypeLabel,
   isIsoDate,
   newId,
   timeIn,
@@ -129,12 +131,13 @@ export function staffAttendanceRoutes({ store, config }: Deps) {
   r.get('/', async (c) => {
     const g = guard(c);
     if (!g.has('staff_attendance.view')) throw forbidden("You can't see staff attendance.");
-    const [settings, users, userRoles, records, zones] = await Promise.all([
+    const [settings, users, userRoles, records, zones, leave] = await Promise.all([
       getSettings(store, config),
       store.all('users'),
       store.all('user_roles'),
       store.all('staff_attendance'),
       store.all('geofences'),
+      store.all('leave_requests'),
     ]);
     const date = c.req.query('date') || todayIn(settings.timezone);
     if (!isIsoDate(date)) throw badRequest('Use a date like 2026-11-24.');
@@ -146,7 +149,12 @@ export function staffAttendanceRoutes({ store, config }: Deps) {
       .filter(({ u }) => g.can('staff_attendance.view', { kind: 'user', userId: u.id }))
       .map(({ u, roles }) => {
         const rec = records.find((x) => x.userId === u.id && x.date === date);
-        return { userId: u.id, name: u.name, roles, record: rec ? present(rec, zones, settings.timezone, settings.staffStartTime) : null };
+        const onLeave = leave.find((l) => l.kind === 'STAFF' && l.userId === u.id && l.status === 'APPROVED' && coversDate(l, date));
+        return {
+          userId: u.id, name: u.name, roles,
+          record: rec ? present(rec, zones, settings.timezone, settings.staffStartTime) : null,
+          leave: onLeave ? leaveTypeLabel(onLeave.type) : null,
+        };
       })
       .sort((a, b) => a.name.localeCompare(b.name));
 
@@ -158,6 +166,7 @@ export function staffAttendanceRoutes({ store, config }: Deps) {
         staff: rows.length,
         checkedIn: rows.filter((x) => x.record?.checkInAt).length,
         late: rows.filter((x) => x.record?.late).length,
+        onLeave: rows.filter((x) => x.leave && !x.record?.checkInAt).length,
       },
     });
   });

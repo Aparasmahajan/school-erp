@@ -18,6 +18,7 @@ import { hashPassword } from '../auth/passwords';
 import type { Store } from '../store';
 import { seedBase } from './base';
 import { seedDemoFees } from './demoFees';
+import { seedDemoLeave } from './demoLeave';
 
 /**
  * A believable demo school for development and screenshots. Refused in production by the
@@ -196,4 +197,7 @@ export async function seedDemo(store: Store): Promise<void> {
     guardians,
     collectorId: byEmail.get('accounts@demo.school')!.id,
   });
+
+  // ── leave ──
+  await seedDemoLeave({ store, today, students, section7B: secByLabel.get('7-B')!, userId: (email) => byEmail.get(email)!.id });
 }

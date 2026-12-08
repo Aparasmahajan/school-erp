@@ -211,6 +211,26 @@ export interface FeeReceiptRow {
   cancelReason: string;
 }
 
+export type LeaveStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
+
+/** A leave request for a member of staff (`userId`) or a student (`studentId`). Dates inclusive. */
+export interface LeaveRow {
+  id: string;
+  kind: 'STAFF' | 'STUDENT';
+  userId: string;
+  studentId: string;
+  fromDate: string;
+  toDate: string;
+  type: string;
+  reason: string;
+  status: LeaveStatus;
+  requestedBy: string;
+  requestedAt: string;
+  decidedBy: string;
+  decidedAt: string;
+  decisionNote: string;
+}
+
 export interface AuditRow {
   id: string;
   at: string;
@@ -240,6 +260,7 @@ export interface Tables {
   fee_items: FeeItemRow;
   fee_concessions: FeeConcessionRow;
   fee_receipts: FeeReceiptRow;
+  leave_requests: LeaveRow;
 }
 
 export type TableName = keyof Tables;
@@ -307,6 +328,11 @@ export const TABLES: SchemaSpec<Tables> = {
     id: 'string', receiptNo: 'string', studentId: 'string', date: 'string', amount: 'number',
     mode: 'string', reference: 'string', paidBy: 'string', lines: 'json', receivedBy: 'string',
     createdAt: 'string', cancelledAt: 'string', cancelledBy: 'string', cancelReason: 'string',
+  },
+  leave_requests: {
+    id: 'string', kind: 'string', userId: 'string', studentId: 'string', fromDate: 'string',
+    toDate: 'string', type: 'string', reason: 'string', status: 'string', requestedBy: 'string',
+    requestedAt: 'string', decidedBy: 'string', decidedAt: 'string', decisionNote: 'string',
   },
 };
 

@@ -89,7 +89,7 @@ export interface AttendanceView {
   date: string;
   today: string;
   mode: 'mark' | 'amend' | 'view' | 'future';
-  roster: { id: string; name: string; rollNo: number | null; admissionNo: string; attendancePct: number | null }[];
+  roster: { id: string; name: string; rollNo: number | null; admissionNo: string; attendancePct: number | null; leave: 'APPROVED' | 'PENDING' | null }[];
   record: { marks: Record<string, MarkStatus>; markedBy: string; markedAt: string; updatedBy: string; updatedAt: string } | null;
 }
 
@@ -247,4 +247,35 @@ export interface FeeItem {
   students: number;
   collected: number;
   outstanding: number;
+}
+
+// ── leave ──
+
+export interface LeaveItem {
+  id: string;
+  kind: 'STAFF' | 'STUDENT';
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
+  fromDate: string;
+  toDate: string;
+  days: number;
+  type: string;
+  typeLabel: string;
+  reason: string;
+  name: string;
+  sectionLabel: string;
+  requestedBy: string;
+  requestedAt: string;
+  decidedBy: string;
+  decidedAt: string;
+  decisionNote: string;
+  canDecide: boolean;
+  canCancel: boolean;
+}
+
+export interface LeaveData {
+  today: string;
+  waiting: LeaveItem[];
+  mine: LeaveItem[];
+  staff: LeaveItem[];
+  students: LeaveItem[];
 }
