@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
 import { roleLabel } from '@school/core/browser';
-import { useAccent, useAccess, useMe, useSignOut } from '../lib/session';
+import { isStaff, useAccent, useAccess, useMe, useSignOut } from '../lib/session';
+import type { Me } from '../lib/types';
 import { Icon, type IconName } from './Icon';
 import { Avatar } from './ui';
 
@@ -9,18 +10,39 @@ interface Item {
   to: string;
   label: string;
   icon: IconName;
-  show: (a: ReturnType<typeof useAccess>) => boolean;
+  show: (a: ReturnType<typeof useAccess>, me: Me) => boolean;
 }
 
 /** Menu entries appear only for people who can use them. */
 const GROUPS: { title?: string; items: Item[] }[] = [
-  { items: [{ to: '/', label: 'Dashboard', icon: 'dashboard', show: () => true }] },
+  {
+    items: [
+      { to: '/', label: 'Dashboard', icon: 'dashboard', show: (_a, me) => isStaff(me) },
+      { to: '/children', label: 'My children', icon: 'family', show: (_a, me) => me.children > 0 || !isStaff(me) },
+    ],
+  },
   {
     title: 'Academics',
     items: [
-      { to: '/students', label: 'Students', icon: 'students', show: (a) => a.can('students.view') },
-      { to: '/attendance', label: 'Attendance', icon: 'attendance', show: (a) => a.can('attendance.view') || a.can('attendance.mark') },
+      // A parent's own children are on "My children"; these screens are for staff.
+      { to: '/students', label: 'Students', icon: 'students', show: (a) => a.wider('students.view') },
+      { to: '/attendance', label: 'Attendance', icon: 'attendance', show: (a) => a.wider('attendance.view') || a.can('attendance.mark') },
+      {
+        to: '/leave',
+        label: 'Leave',
+        icon: 'leave',
+        show: (a) => a.can('leave.apply') || a.can('leave.student') || a.can('leave.approve_student') || a.can('leave.approve_staff'),
+      },
       { to: '/classes', label: 'Classes & sections', icon: 'classes', show: (a) => a.can('classes.manage') },
+    ],
+  },
+  {
+    title: 'Fees',
+    items: [
+      { to: '/fees', label: 'Collect fees', icon: 'rupee', show: (a) => a.can('fees.collect') },
+      { to: '/fees/day-book', label: 'Day book', icon: 'ledger', show: (a) => a.schoolWide('fees.view') || a.schoolWide('fees.collect') },
+      { to: '/fees/overdue', label: 'Overdue fees', icon: 'alert', show: (a) => a.wider('fees.view') },
+      { to: '/fees/setup', label: 'Fee structure', icon: 'list', show: (a) => a.can('fees.manage') },
     ],
   },
   {
@@ -36,6 +58,7 @@ const GROUPS: { title?: string; items: Item[] }[] = [
     title: 'Administration',
     items: [
       { to: '/roles', label: 'Roles & access', icon: 'roles', show: (a) => a.can('roles.manage') },
+      { to: '/messages', label: 'Messages', icon: 'message', show: (a) => a.can('messages.view') },
       { to: '/settings', label: 'School settings', icon: 'settings', show: (a) => a.can('settings.manage') },
     ],
   },
@@ -84,13 +107,13 @@ export function Shell() {
 
         <nav id="main-nav" className="nav" aria-label="Main">
           {GROUPS.map((group, gi) => {
-            const items = group.items.filter((i) => i.show(access));
+            const items = group.items.filter((i) => i.show(access, me));
             if (items.length === 0) return null;
             return (
               <div key={gi} className="nav">
                 {group.title && <p className="nav-group">{group.title}</p>}
                 {items.map((item) => (
-                  <NavLink key={item.to} to={item.to} end={item.to === '/'} onClick={() => setOpen(false)}>
+                  <NavLink key={item.to} to={item.to} end={item.to === '/' || item.to === '/fees'} onClick={() => setOpen(false)}>
                     <Icon name={item.icon} />
                     {item.label}
                   </NavLink>

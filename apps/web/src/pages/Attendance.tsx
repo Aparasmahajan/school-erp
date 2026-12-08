@@ -7,6 +7,7 @@ import { dateTime, longDate, pct } from '../lib/format';
 import { useMe } from '../lib/session';
 import type { AttendanceView, ClassInfo } from '../lib/types';
 import { Avatar, Empty, Notice, Page, Spinner } from '../components/ui';
+import { Icon } from '../components/Icon';
 
 const OPTIONS: { key: MarkStatus; label: string }[] = [
   { key: 'P', label: 'Present' },
@@ -63,14 +64,22 @@ export function Attendance() {
   );
 }
 
+interface SaveResult {
+  savedAt: string;
+  counts: Record<string, number>;
+  /** Absence messages: queued now, stopped because the mark changed, absent with no phone number. */
+  messages: { queued: number; cancelled: number; noPhone: number; sendAt: string | null };
+}
+
 function Register({ sectionId, date }: { sectionId: string; date: string }) {
   const qc = useQueryClient();
+  const { data: me } = useMe();
   const view = useQuery({
     queryKey: ['attendance', sectionId, date],
     queryFn: () => api<AttendanceView>(`/api/attendance?sectionId=${sectionId}&date=${date}`),
   });
   const [marks, setMarks] = useState<Record<string, MarkStatus>>({});
-  const [saved, setSaved] = useState<string>('');
+  const [saved, setSaved] = useState<SaveResult | null>(null);
   const [q, setQ] = useState('');
 
   const data = view.data;
@@ -80,7 +89,8 @@ function Register({ sectionId, date }: { sectionId: string; date: string }) {
   useEffect(() => {
     if (!data) return;
     const initial: Record<string, MarkStatus> = {};
-    for (const s of data.roster) initial[s.id] = data.record?.marks[s.id] ?? 'P';
+    // A saved register wins; otherwise approved leave starts as "Leave".
+    for (const s of data.roster) initial[s.id] = data.record?.marks[s.id] ?? (s.leave === 'APPROVED' && !data.record ? 'LV' : 'P');
     setMarks(initial);
   }, [data]);
 
@@ -88,9 +98,9 @@ function Register({ sectionId, date }: { sectionId: string; date: string }) {
   const dirty = !!data && (!data.record || data.roster.some((s) => marks[s.id] !== (data.record!.marks[s.id] ?? 'P')));
 
   const save = useMutation({
-    mutationFn: () => api<{ savedAt: string; counts: Record<string, number> }>('/api/attendance', { method: 'PUT', body: { sectionId, date, marks } }),
+    mutationFn: () => api<SaveResult>('/api/attendance', { method: 'PUT', body: { sectionId, date, marks } }),
     onSuccess: (res) => {
-      setSaved(res.savedAt);
+      setSaved(res);
       void qc.invalidateQueries({ queryKey: ['attendance', sectionId, date] });
       void qc.invalidateQueries({ queryKey: ['dashboard'] });
     },
@@ -105,7 +115,7 @@ function Register({ sectionId, date }: { sectionId: string; date: string }) {
   const rows = data.roster.filter((s) => !q || s.name.toLowerCase().includes(q.toLowerCase()) || String(s.rollNo ?? '') === q.trim());
 
   const setOne = (id: string, status: MarkStatus) => {
-    setSaved('');
+    setSaved(null);
     setMarks((m) => ({ ...m, [id]: status }));
   };
 
@@ -122,7 +132,7 @@ function Register({ sectionId, date }: { sectionId: string; date: string }) {
               type="button"
               className="btn"
               onClick={() => {
-                setSaved('');
+                setSaved(null);
                 setMarks(Object.fromEntries(data.roster.map((s) => [s.id, marks[s.id] === 'LV' ? 'LV' : 'P'])) as Record<string, MarkStatus>);
               }}
             >
@@ -146,6 +156,8 @@ function Register({ sectionId, date }: { sectionId: string; date: string }) {
                 <div className="who">
                   <p className="small strong">{s.name}</p>
                   <p className="tiny muted">{pct(s.attendancePct)} this year</p>
+                  {s.leave === 'APPROVED' && <span className="badge badge-info"><Icon name="check" size={12} /> Approved leave</span>}
+                  {s.leave === 'PENDING' && <span className="badge badge-warn"><Icon name="clock" size={12} /> Leave requested</span>}
                 </div>
                 <div className="seg" role="group" aria-label={`Status for ${s.name}`}>
                   {OPTIONS.map((o) => (
@@ -200,7 +212,11 @@ function Register({ sectionId, date }: { sectionId: string; date: string }) {
         )}
         {data.mode === 'view' && data.record && <Notice tone="info">You can view this register but not change it.</Notice>}
         {save.error && <Notice tone="bad">{save.error.message}</Notice>}
-        {saved && !save.isPending && <Notice tone="ok">Saved at {dateTime(saved)}.</Notice>}
+        {saved && !save.isPending && (
+          <Notice tone="ok">
+            Saved at {dateTime(saved.savedAt)}.{absenceNote(saved.messages)}
+          </Notice>
+        )}
 
         {editable && data.roster.length > 0 && (
           <>
@@ -208,11 +224,25 @@ function Register({ sectionId, date }: { sectionId: string; date: string }) {
               {save.isPending ? 'Saving…' : data.record ? 'Save changes' : `Save attendance for ${data.roster.length} students`}
             </button>
             <p className="tiny muted" style={{ textAlign: 'center' }}>
-              The whole class is saved in one go. SMS to guardians of absent students isn't set up yet.
+              The whole class is saved in one go.
+              {data.mode === 'mark' && me?.school.absenceMessages &&
+                ` Parents of absent students get a message ${me.school.absenceDelayMinutes ? `${me.school.absenceDelayMinutes} minutes after saving, unless the mark is changed first` : 'when you save'}.`}
             </p>
           </>
         )}
       </aside>
     </div>
   );
+}
+
+function absenceNote(m: SaveResult['messages'] | undefined): string {
+  if (!m) return '';
+  const parts: string[] = [];
+  if (m.queued) {
+    const at = m.sendAt && Date.parse(m.sendAt) > Date.now() + 60_000 ? ` at ${new Date(m.sendAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}` : '';
+    parts.push(`${m.queued} ${m.queued === 1 ? 'parent gets' : 'parents get'} an absence message${at}.`);
+  }
+  if (m.cancelled) parts.push(`${m.cancelled} waiting absence ${m.cancelled === 1 ? 'message was' : 'messages were'} stopped.`);
+  if (m.noPhone) parts.push(`${m.noPhone} absent ${m.noPhone === 1 ? 'student has' : 'students have'} no phone number on file.`);
+  return parts.length ? ` ${parts.join(' ')}` : '';
 }

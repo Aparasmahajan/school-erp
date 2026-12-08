@@ -27,3 +27,22 @@ describe('old ERP #5: no fallback secret', () => {
     expect(loadConfig(TEST_ENV).cookieSecure).toBe(false);
   });
 });
+
+describe('message providers', () => {
+  it('are off unless set up; the demo school prints messages instead', () => {
+    expect(loadConfig(TEST_ENV).notify).toMatchObject({ sms: undefined, whatsapp: undefined, email: undefined, countryCode: '91' });
+    expect(loadConfig({ ...TEST_ENV, DEMO_SEED: 'true' }).notify.sms).toEqual({ provider: 'log' });
+  });
+
+  it('refuse to print messages instead of sending them in production', () => {
+    expect(() => loadConfig({ ...TEST_ENV, NODE_ENV: 'production', SMS_PROVIDER: 'log' })).toThrow(/production/);
+  });
+
+  it('need their keys', () => {
+    expect(() => loadConfig({ ...TEST_ENV, SMS_PROVIDER: 'twilio', TWILIO_ACCOUNT_SID: 'AC1' })).toThrow(/TWILIO_AUTH_TOKEN, TWILIO_FROM/);
+    expect(() => loadConfig({ ...TEST_ENV, WHATSAPP_PROVIDER: 'meta' })).toThrow(/WHATSAPP_TOKEN/);
+    expect(() => loadConfig({ ...TEST_ENV, EMAIL_PROVIDER: 'smtp', SMTP_URL: 'mail.example.org', EMAIL_FROM: 'a@b.c' })).toThrow(/smtps:\/\//);
+    const ok = loadConfig({ ...TEST_ENV, EMAIL_PROVIDER: 'smtp', SMTP_URL: 'smtps://u:p@smtp.example.org:465', EMAIL_FROM: 'School <office@example.org>' });
+    expect(ok.notify.email).toMatchObject({ provider: 'smtp' });
+  });
+});

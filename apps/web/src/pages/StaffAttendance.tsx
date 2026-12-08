@@ -6,12 +6,13 @@ import { distance, longDate } from '../lib/format';
 import { useMe } from '../lib/session';
 import type { StaffRecord } from '../lib/types';
 import { Avatar, Empty, Notice, Page, Spinner } from '../components/ui';
+import { Icon } from '../components/Icon';
 
 interface Data {
   date: string;
   staffStartTime: string;
-  staff: { userId: string; name: string; roles: RoleKey[]; record: StaffRecord | null }[];
-  totals: { staff: number; checkedIn: number; late: number };
+  staff: { userId: string; name: string; roles: RoleKey[]; record: StaffRecord | null; leave: string | null }[];
+  totals: { staff: number; checkedIn: number; late: number; onLeave: number };
 }
 
 export function StaffAttendance() {
@@ -34,7 +35,7 @@ export function StaffAttendance() {
         </label>
         {d && (
           <p className="small muted" style={{ paddingBottom: 12 }}>
-            <strong className="num" style={{ color: 'var(--text)' }}>{d.totals.checkedIn}</strong> of {d.totals.staff} checked in · {d.totals.late} after {d.staffStartTime}
+            <strong className="num" style={{ color: 'var(--text)' }}>{d.totals.checkedIn}</strong> of {d.totals.staff} checked in · {d.totals.late} after {d.staffStartTime}{d.totals.onLeave > 0 && ` · ${d.totals.onLeave} on leave`}
           </p>
         )}
       </div>
@@ -54,7 +55,7 @@ export function StaffAttendance() {
                 </tr>
               </thead>
               <tbody>
-                {d.staff.map(({ userId, name, roles, record: r }) => (
+                {d.staff.map(({ userId, name, roles, record: r, leave }) => (
                   <tr key={userId}>
                     <td>
                       <div className="name-cell">
@@ -71,6 +72,8 @@ export function StaffAttendance() {
                           <span className="num strong">{r.checkInTime}</span>
                           {r.late ? <span className="badge badge-warn">Late</span> : <span className="badge badge-ok">On time</span>}
                         </span>
+                      ) : leave ? (
+                        <span className="badge badge-info" title={leave}><Icon name="check" size={12} /> On leave</span>
                       ) : (
                         <span className="badge badge-muted">Not in</span>
                       )}

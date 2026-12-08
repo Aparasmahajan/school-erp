@@ -17,6 +17,8 @@ import {
 import { hashPassword } from '../auth/passwords';
 import type { Store } from '../store';
 import { seedBase } from './base';
+import { seedDemoFees } from './demoFees';
+import { seedDemoLeave } from './demoLeave';
 
 /**
  * A believable demo school for development and screenshots. Refused in production by the
@@ -31,6 +33,7 @@ export const DEMO_LOGINS = [
   { email: 'office@demo.school', label: 'Office admin (students, staff, zones)' },
   { email: 'accounts@demo.school', label: 'Accountant' },
   { email: 'teacher@demo.school', label: 'Class teacher of 7-B (Meera Iyer)' },
+  { email: 'parent@demo.school', label: 'Parent of two (7-B and 6-A)' },
 ];
 
 /** Centre of the demo attendance zone. Change it on the Attendance zones screen. */
@@ -142,6 +145,23 @@ export async function seedDemo(store: Store): Promise<void> {
       });
     });
   }
+
+  // ── one parent with a login and two children here: roll 5 in 7-B and roll 2 in 6-A ──
+  const elder = students.find((s) => s.sectionId === secByLabel.get('7-B')!.id && s.rollNo === 5)!;
+  const younger = students.find((s) => s.sectionId === secByLabel.get('6-A')!.id && s.rollNo === 2)!;
+  younger.lastName = elder.lastName;
+  const parentGuardian = guardians.find((g) => g.studentId === elder.id)!;
+  const parent: UserRow = {
+    id: newId('usr'), email: 'parent@demo.school', name: parentGuardian.name, phone: parentGuardian.phone, passwordHash,
+    status: 'ACTIVE', createdAt: now, createdBy: 'demo', lastLoginAt: '',
+  };
+  await store.insert('users', [parent]);
+  await store.insert('user_roles', [{ id: newId('ur'), userId: parent.id, role: 'PARENT', validFrom: now, validTo: '', assignedBy: 'demo', assignedAt: now }]);
+  Object.assign(parentGuardian, { email: parent.email, userId: parent.id });
+  Object.assign(guardians.find((g) => g.studentId === younger.id)!, {
+    name: parentGuardian.name, relation: parentGuardian.relation, phone: parentGuardian.phone, email: parent.email, userId: parent.id,
+  });
+
   await store.insert('students', students);
   await store.insert('guardians', guardians);
 
@@ -180,4 +200,22 @@ export async function seedDemo(store: Store): Promise<void> {
     { ...checkIn('principal@demo.school', 95, 40), checkInZoneId: zoneId },
     { ...checkIn('office@demo.school', 70, 85), checkInZoneId: zoneId },
   ]);
+
+  // ── fees ──
+  const settingRows = await store.all('settings');
+  await seedDemoFees({
+    store,
+    random: rand.next,
+    today,
+    academicYearStart: settingRows.find((r) => r.id === 'academicYearStart')?.value || `${today.slice(0, 4)}-04-01`,
+    schoolName: settingRows.find((r) => r.id === 'schoolName')?.value || 'School',
+    classes,
+    classOfSection: new Map(sections.map((s) => [s.id, s.classId])),
+    students,
+    guardians,
+    collectorId: byEmail.get('accounts@demo.school')!.id,
+  });
+
+  // ── leave ──
+  await seedDemoLeave({ store, today, students, section7B: secByLabel.get('7-B')!, userId: (email) => byEmail.get(email)!.id });
 }

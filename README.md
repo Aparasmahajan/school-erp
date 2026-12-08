@@ -31,6 +31,7 @@ school the first time. Sign in at http://localhost:5173 with any of these, passw
 | office@demo.school | students, attendance, staff, zones, settings |
 | teacher@demo.school | class 7-B (class teacher) and 8-A, 8-C (subject teacher) |
 | accounts@demo.school | students (read only), own check-in |
+| parent@demo.school | a parent with two children (7-B and 6-A): their attendance, fees, leave |
 
 The demo attendance zone is in Jaipur. To try check-in from where you are, sign in as the
 principal, open **Attendance zones**, edit "Main campus" and press **Use my current location**.
@@ -66,6 +67,12 @@ Delete `apps/api/.data/` to start the demo again.
 
 Run **one** API process per spreadsheet, and treat the sheet as read-only for people while
 the app is in use. Why: `docs/ARCHITECTURE.md`.
+
+## Messages to parents
+
+Absence messages, fee reminders and login links go by SMS (Twilio), WhatsApp (Cloud API)
+or email (SMTP) once a provider is set in `apps/api/.env`. The demo prints them in the
+API's console instead. Setup and the exact wording to register: `docs/NOTIFICATIONS.md`.
 
 ## Windows app
 

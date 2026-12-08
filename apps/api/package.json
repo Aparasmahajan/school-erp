@@ -18,11 +18,13 @@
     "@school/server": "*",
     "hono": "^4.13.0",
     "jose": "^6.2.0",
+    "nodemailer": "^10.6.4",
     "tsx": "^4.23.0",
     "zod": "^4.1.0"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
+    "@types/nodemailer": "^8.0.2",
     "typescript": "^5.9.0",
     "vitest": "^5.1.0"
   }

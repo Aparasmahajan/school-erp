@@ -116,6 +116,22 @@ Built (v0.1):
 - Student attendance: one save per class, past-day amendments need their own permission,
   audit trail.
 - Geofenced staff check-in/out, attendance zones, staff attendance view, late marking.
+- Bulk student import (CSV or pasted cells) with a per-row check before anything is saved.
+- Fees: structure, collection counter and receipts, day book, overdue list, concessions,
+  cancelled receipts. Dues are worked out from charges, concessions and receipts on every
+  request (`packages/core/src/fees.ts`); no stored balance.
+- Leave for staff and students with approval, shown in the register and on staff attendance.
+- Parent logins: the office gives a guardian a login from the student's profile
+  (`/api/guardians/:id/login`); one email is one login across siblings. Parents land on
+  "My children" (`/api/family`): attendance, fees and receipts, leave requests. Access is the
+  PARENT role (OWN_CHILD grants) plus linked guardian rows; the role ends with the last link.
+- Messages: absence messages, fee reminders and login links by SMS (Twilio), WhatsApp
+  (Cloud API) or email (SMTP) through an outbox in the `messages` table, sent and retried by
+  the API process (`apps/api/src/notify/`, `/api/messages`). Each message is checked again
+  just before sending. Keys live in `.env`; only counts, kind and channel reach the audit
+  trail. See `NOTIFICATIONS.md`.
+- New capabilities reach schools whose roles matrix was saved earlier: `loadGrants` applies
+  defaults for capabilities missing from the `roles.knownCapabilities` setting.
 - Dashboard, school settings, demo school for development.
 - Windows app shell (Tauri 2).
 

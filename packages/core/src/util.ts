@@ -22,6 +22,26 @@ export function maskPhone(phone: string): string {
   return `••••••${digits.slice(-3)}`;
 }
 
+/**
+ * A phone number as message providers want it ("+919829041962"), or null when it can't be
+ * one. A 10-digit number gets the school's country code; a leading 0 (trunk prefix) is
+ * dropped; anything written with + or 00 keeps its own country code.
+ */
+export function toE164(phone: string, countryCode = '91'): string | null {
+  const raw = (phone || '').trim();
+  let digits = raw.replace(/\D/g, '');
+  if (!digits) return null;
+  if (raw.startsWith('+')) return digits.length >= 8 && digits.length <= 15 ? `+${digits}` : null;
+  if (digits.startsWith('00')) {
+    digits = digits.slice(2);
+    return digits.length >= 8 && digits.length <= 15 ? `+${digits}` : null;
+  }
+  if (digits.length === 11 && digits.startsWith('0')) digits = digits.slice(1);
+  if (digits.length === 10) return `+${countryCode}${digits}`;
+  if (digits.length === 10 + countryCode.length && digits.startsWith(countryCode)) return `+${digits}`;
+  return null;
+}
+
 /** "Class 7" + "B" -> "7-B"; "Nursery" + "A" -> "Nursery-A". */
 export function sectionLabel(className: string, sectionName: string): string {
   return `${className.replace(/^class\s+/i, '').trim()}-${sectionName.trim()}`;

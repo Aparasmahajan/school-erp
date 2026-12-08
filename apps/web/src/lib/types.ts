@@ -15,6 +15,8 @@ export interface Me {
   user: PublicUser;
   roles: RoleKey[];
   classTeacherOf: string[];
+  /** Children linked to this login as a parent. */
+  children: number;
   access: Partial<Record<CapabilityId, Reach[]>>;
   school: SchoolSettings;
   today: string;
@@ -82,6 +84,15 @@ export interface StudentDetail {
   guardians: Guardian[];
   attendance: { days: number; present: number; absent: number; late: number; leave: number; pct: number | null };
   canEdit: boolean;
+  canManageLogins: boolean;
+  parentLogins: ParentLogin[];
+}
+
+export interface ParentLogin {
+  guardianId: string;
+  email: string;
+  status: 'INVITED' | 'ACTIVE' | 'SUSPENDED';
+  lastLoginAt: string;
 }
 
 export interface AttendanceView {
@@ -89,7 +100,7 @@ export interface AttendanceView {
   date: string;
   today: string;
   mode: 'mark' | 'amend' | 'view' | 'future';
-  roster: { id: string; name: string; rollNo: number | null; admissionNo: string; attendancePct: number | null }[];
+  roster: { id: string; name: string; rollNo: number | null; admissionNo: string; attendancePct: number | null; leave: 'APPROVED' | 'PENDING' | null }[];
   record: { marks: Record<string, MarkStatus>; markedBy: string; markedAt: string; updatedBy: string; updatedAt: string } | null;
 }
 
@@ -156,4 +167,202 @@ export interface RolesData {
   capabilities: CapabilityDef[];
   grants: Grant[];
   protected: Grant[];
+}
+
+// ── fees ──
+
+export interface FeeDue {
+  itemId: string;
+  headId: string;
+  headName: string;
+  label: string;
+  dueDate: string;
+  individual: boolean;
+  amount: number;
+  concession: number;
+  concessionReason: string;
+  paid: number;
+  outstanding: number;
+  status: 'overdue' | 'due' | 'paid' | 'waived';
+}
+
+export interface FeeAccount {
+  student: { id: string; name: string; admissionNo: string; sectionLabel: string; rollNo: number | null; status: 'ACTIVE' | 'LEFT' };
+  guardians: { name: string; relation: string; phone: string }[];
+  dues: FeeDue[];
+  totals: { outstanding: number; overdue: number; oldestOverdue: string };
+  receipts: { id: string; receiptNo: string; date: string; amount: number; modeLabel: string; cancelled: boolean }[];
+  today: string;
+  can: { collect: boolean; concession: boolean; charge: boolean };
+}
+
+export interface FeeReceipt {
+  id: string;
+  receiptNo: string;
+  date: string;
+  createdAt: string;
+  amount: number;
+  amountInWords: string;
+  mode: string;
+  modeLabel: string;
+  reference: string;
+  paidBy: string;
+  lines: { itemId: string; label: string; amount: number }[];
+  receivedBy: string;
+  student: { id: string; name: string; admissionNo: string; sectionLabel: string; rollNo: number | null };
+  school: { name: string };
+  cancelled: { at: string; by: string; reason: string } | null;
+}
+
+export interface DayBook {
+  date: string;
+  today: string;
+  total: number;
+  count: number;
+  byMode: Record<string, number>;
+  receipts: FeeReceipt[];
+}
+
+export interface OverdueRow {
+  studentId: string;
+  name: string;
+  admissionNo: string;
+  sectionLabel: string;
+  rollNo: number | null;
+  overdue: number;
+  outstanding: number;
+  oldestOverdue: string;
+  items: number;
+  guardianName: string;
+  guardianPhone: string;
+  /** When the last fee reminder went; only for people who can send them. */
+  lastReminder: string | null;
+}
+
+export interface OverdueData {
+  today: string;
+  students: OverdueRow[];
+  total: number;
+  /** Null when the caller can't send reminders. Channel null: no SMS or WhatsApp set up. */
+  reminders: { channel: 'SMS' | 'WHATSAPP' | null; skipDays: number } | null;
+}
+
+export interface FeeHead {
+  id: string;
+  name: string;
+  sortOrder: number | null;
+  active: boolean;
+}
+
+export interface FeeItem {
+  id: string;
+  headId: string;
+  headName: string;
+  label: string;
+  classId: string;
+  className: string;
+  amount: number;
+  dueDate: string;
+  active: boolean;
+  hasPayments: boolean;
+  students: number;
+  collected: number;
+  outstanding: number;
+}
+
+// ── leave ──
+
+export interface LeaveItem {
+  id: string;
+  kind: 'STAFF' | 'STUDENT';
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
+  fromDate: string;
+  toDate: string;
+  days: number;
+  type: string;
+  typeLabel: string;
+  reason: string;
+  name: string;
+  sectionLabel: string;
+  requestedBy: string;
+  requestedAt: string;
+  decidedBy: string;
+  decidedAt: string;
+  decisionNote: string;
+  canDecide: boolean;
+  canCancel: boolean;
+}
+
+export interface LeaveData {
+  today: string;
+  waiting: LeaveItem[];
+  mine: LeaveItem[];
+  staff: LeaveItem[];
+  students: LeaveItem[];
+}
+
+export interface FamilyChild {
+  id: string;
+  name: string;
+  firstName: string;
+  admissionNo: string;
+  sectionLabel: string;
+  rollNo: number | null;
+  status: 'ACTIVE' | 'LEFT';
+  classTeacherName: string;
+  attendance: {
+    year: { days: number; present: number; absent: number; late: number; leave: number; pct: number | null };
+    today: MarkStatus | null;
+    recent: { date: string; mark: MarkStatus }[];
+  } | null;
+  fees: {
+    totals: { outstanding: number; overdue: number; oldestOverdue: string };
+    due: { itemId: string; label: string; dueDate: string; outstanding: number; status: FeeDue['status'] }[];
+    receipts: { id: string; receiptNo: string; date: string; amount: number; modeLabel: string; cancelled: boolean }[];
+  } | null;
+  leave: {
+    canRequest: boolean;
+    items: { id: string; status: LeaveItem['status']; fromDate: string; toDate: string; days: number; reason: string; decisionNote: string }[];
+  } | null;
+}
+
+export interface FamilyData {
+  today: string;
+  children: FamilyChild[];
+}
+
+// ── messages ──
+export type MessageChannel = 'SMS' | 'WHATSAPP' | 'EMAIL';
+/** on = sends for real; test = printed in the server's console (demo); off = not set up. */
+export type ChannelStates = Record<MessageChannel, 'on' | 'test' | 'off'>;
+export type MessageStatus = 'QUEUED' | 'SENT' | 'FAILED' | 'CANCELLED';
+export type MessageKind = 'ABSENT' | 'FEES_DUE' | 'INVITE';
+
+export interface MessageItem {
+  id: string;
+  kind: MessageKind;
+  channel: MessageChannel;
+  to: string;
+  toName: string;
+  student: { id: string; name: string; sectionLabel: string } | null;
+  text: string;
+  status: MessageStatus;
+  attempts: number;
+  error: string;
+  sendAfter: string;
+  sentAt: string;
+  createdAt: string;
+}
+
+export interface MessageLog {
+  channels: ChannelStates;
+  counts: Record<MessageStatus, number>;
+  total: number;
+  messages: MessageItem[];
+}
+
+/** Where an invite link was sent, besides being shown to copy. */
+export interface SentTo {
+  channel: MessageChannel;
+  to: string;
 }

@@ -1,11 +1,16 @@
 import { useDeferredValue, useMemo, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../lib/api';
+import { dateTime } from '../lib/format';
 import { pct } from '../lib/format';
-import type { ClassInfo, Guardian, StudentDetail, StudentListItem } from '../lib/types';
+import { useAccess } from '../lib/session';
+import { formatInr, toE164 } from '@school/core/browser';
+import { sentText, useChannels } from '../lib/messages';
+import type { ClassInfo, FeeAccount, Guardian, MessageChannel, ParentLogin, SentTo, StudentDetail, StudentListItem } from '../lib/types';
+import { SendBy } from '../components/SendBy';
 import { Icon } from '../components/Icon';
-import { Avatar, Empty, Modal, Notice, Page, Spinner } from '../components/ui';
+import { Avatar, CopyButton, Empty, Modal, Notice, Page, Spinner } from '../components/ui';
 
 const PAGE_SIZE = 25;
 
@@ -50,9 +55,14 @@ export function Students() {
       title="Students"
       actions={
         editable.length > 0 && (
-          <button type="button" className="btn btn-primary" onClick={() => setEditing('new')}>
-            <Icon name="plus" size={18} /> Add student
-          </button>
+          <div className="row-center">
+            <Link className="btn" to="/students/import">
+              <Icon name="upload" size={18} /> Import
+            </Link>
+            <button type="button" className="btn btn-primary" onClick={() => setEditing('new')}>
+              <Icon name="plus" size={18} /> Add student
+            </button>
+          </div>
         )
       }
     >
@@ -164,6 +174,9 @@ export function Students() {
 function Profile({ id, onClose, onEdit }: { id: string; onClose: () => void; onEdit: (s: StudentDetail) => void }) {
   const q = useQuery({ queryKey: ['student', id], queryFn: () => api<{ student: StudentDetail }>(`/api/students/${id}`) });
   const s = q.data?.student;
+  const [loginFor, setLoginFor] = useState<{ guardian: Guardian; login?: ParentLogin; remove?: boolean } | null>(null);
+  const [loginDone, setLoginDone] = useState<{ name: string; email: string; url: string | null; linked: boolean; sent: SentTo | null } | null>(null);
+  const channels = useChannels();
   return (
     <aside className="narrow">
       <section className="card stack" aria-label="Student profile">
@@ -200,7 +213,8 @@ function Profile({ id, onClose, onEdit }: { id: string; onClose: () => void; onE
               <h3 className="tiny strong muted" style={{ letterSpacing: '0.06em', textTransform: 'uppercase' }}>Guardians</h3>
               {s.guardians.length === 0 && <p className="small muted">None on file.</p>}
               {s.guardians.map((g) => (
-                <div key={g.id} className="row-center">
+                <div key={g.id} className="stack" style={{ gap: 6 }}>
+                <div className="row-center">
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <p className="small strong">
                       {g.name} <span className="muted" style={{ fontWeight: 500 }}>· {g.relation}{g.isPrimary && ' · main contact'}</span>
@@ -213,8 +227,41 @@ function Profile({ id, onClose, onEdit }: { id: string; onClose: () => void; onE
                     </a>
                   )}
                 </div>
+                  {s.canManageLogins && g.id && (
+                    <LoginControl
+                      login={s.parentLogins.find((l) => l.guardianId === g.id)}
+                      onGive={(login) => setLoginFor({ guardian: g, login })}
+                      onRemove={(login) => setLoginFor({ guardian: g, login, remove: true })}
+                    />
+                  )}
+                </div>
               ))}
+              {loginDone && (
+                <Notice tone="ok">
+                  {loginDone.url ? (
+                    <>
+                      {loginDone.sent ? (
+                        <p>
+                          {sentText(loginDone.sent, channels.data?.[loginDone.sent.channel] === 'test')} It lets <strong>{loginDone.name}</strong> set a password for {loginDone.email} and works for 7 days. You can also copy it:
+                        </p>
+                      ) : (
+                        <p>
+                          Send this link to <strong>{loginDone.name}</strong> ({loginDone.email}). It lets them set a password and works for 7 days.
+                        </p>
+                      )}
+                      <p className="tiny num" style={{ wordBreak: 'break-all', margin: '8px 0' }}>{loginDone.url}</p>
+                      <CopyButton text={loginDone.url} />
+                    </>
+                  ) : loginDone.linked ? (
+                    <p>{s.firstName} was added to the login {loginDone.email} already uses. They will see {s.firstName} next time they open the app.</p>
+                  ) : (
+                    <p>{loginDone.name} can no longer see {s.firstName}.</p>
+                  )}
+                </Notice>
+              )}
             </div>
+
+            <FeeLine id={s.id} />
 
             <dl style={{ margin: 0, display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '8px 16px', fontSize: 14 }}>
               <dt className="muted">Date of birth</dt>
@@ -233,7 +280,171 @@ function Profile({ id, onClose, onEdit }: { id: string; onClose: () => void; onE
           </>
         )}
       </section>
+      {s && loginFor && !loginFor.remove && (
+        <ParentLoginForm
+          student={s}
+          guardian={loginFor.guardian}
+          login={loginFor.login}
+          onClose={() => setLoginFor(null)}
+          onDone={(res) => {
+            setLoginFor(null);
+            setLoginDone({ name: loginFor.guardian.name, email: res.email, url: res.inviteUrl, linked: res.linkedExisting, sent: res.sent });
+          }}
+        />
+      )}
+      {s && loginFor?.remove && (
+        <RemoveLogin
+          student={s}
+          guardian={loginFor.guardian}
+          onClose={() => setLoginFor(null)}
+          onDone={() => {
+            setLoginFor(null);
+            setLoginDone({ name: loginFor.guardian.name, email: '', url: null, linked: false, sent: null });
+          }}
+        />
+      )}
     </aside>
+  );
+}
+
+/** Colour + shape + word for a guardian's parent login, and what can be done with it. */
+function LoginControl({ login, onGive, onRemove }: { login?: ParentLogin; onGive: (l?: ParentLogin) => void; onRemove: (l: ParentLogin) => void }) {
+  if (!login) {
+    return (
+      <button type="button" className="btn" style={{ alignSelf: 'flex-start' }} onClick={() => onGive()}>
+        <Icon name="key" size={18} /> Give parent login
+      </button>
+    );
+  }
+  return (
+    <div className="row-center" style={{ flexWrap: 'wrap', gap: 4 }}>
+      {login.status === 'ACTIVE' && (
+        <span className="badge badge-ok" title={login.lastLoginAt ? `Last signed in ${dateTime(login.lastLoginAt)}` : 'Not signed in yet'}>
+          <Icon name="check" size={14} /> Has a login
+        </span>
+      )}
+      {login.status === 'INVITED' && <span className="badge badge-warn"><Icon name="clock" size={14} /> Invite pending</span>}
+      {login.status === 'SUSPENDED' && <span className="badge badge-muted"><Icon name="close" size={14} /> Login suspended</span>}
+      <span className="tiny muted" style={{ flexBasis: '100%', order: 1 }}>{login.email}</span>
+      <div className="row-center" style={{ gap: 4, marginLeft: 'auto' }}>
+        {login.status === 'INVITED' && (
+          <button type="button" className="btn btn-ghost" onClick={() => onGive(login)}>New link</button>
+        )}
+        <button type="button" className="btn btn-ghost" onClick={() => onRemove(login)}>Remove</button>
+      </div>
+    </div>
+  );
+}
+
+interface LoginResult {
+  email: string;
+  status: string;
+  linkedExisting: boolean;
+  inviteUrl: string | null;
+  sent: SentTo | null;
+}
+
+function ParentLoginForm({
+  student,
+  guardian,
+  login,
+  onClose,
+  onDone,
+}: {
+  student: StudentDetail;
+  guardian: Guardian;
+  login?: ParentLogin;
+  onClose: () => void;
+  onDone: (r: LoginResult) => void;
+}) {
+  const qc = useQueryClient();
+  const [email, setEmail] = useState(login?.email ?? guardian.email);
+  const [sendBy, setSendBy] = useState<MessageChannel | ''>('');
+  const channels = useChannels();
+  const phone = toE164(guardian.phone) ? guardian.phone : '';
+  const save = useMutation({
+    mutationFn: () =>
+      api<LoginResult>(`/api/guardians/${guardian.id}/login`, { method: 'POST', body: sendBy ? { email, sendBy } : { email } }),
+    onSuccess: (res) => {
+      void qc.invalidateQueries({ queryKey: ['student', student.id] });
+      onDone(res);
+    },
+  });
+  return (
+    <Modal title={login ? `New invite link for ${guardian.name}` : `Give ${guardian.name} a login`} onClose={onClose}>
+      <form className="stack" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
+        {save.error && <Notice tone="bad">{save.error.message}</Notice>}
+        <p className="small">
+          They will sign in with this email and see only {student.firstName}'s attendance, fees and leave, and can ask for leave. They can't see other students or change any records.
+        </p>
+        <label className="field">
+          Email
+          <input className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required readOnly={!!login} autoComplete="off" />
+          <span className="hint">If this email already has a login (for a brother or sister here, or a staff account), {student.firstName} is added to it.</span>
+        </label>
+        <SendBy channels={channels.data} value={sendBy} onChange={setSendBy} to={{ EMAIL: email.trim(), SMS: phone, WHATSAPP: phone }} />
+        <div className="modal-actions">
+          <button type="button" className="btn" onClick={onClose}>Cancel</button>
+          <button className="btn btn-primary" disabled={save.isPending || !email.trim()}>{save.isPending ? 'Saving…' : login ? 'Create a new link' : 'Give login'}</button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+function RemoveLogin({ student, guardian, onClose, onDone }: { student: StudentDetail; guardian: Guardian; onClose: () => void; onDone: () => void }) {
+  const qc = useQueryClient();
+  const remove = useMutation({
+    mutationFn: () => api(`/api/guardians/${guardian.id}/login/remove`, { method: 'POST', body: {} }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['student', student.id] });
+      onDone();
+    },
+  });
+  return (
+    <Modal title={`Remove ${guardian.name}'s login?`} onClose={onClose}>
+      <div className="stack">
+        {remove.error && <Notice tone="bad">{remove.error.message}</Notice>}
+        <p className="small">
+          {guardian.name} will no longer see {student.firstName}, starting straight away. If they have other children here, they still see those. Their guardian details stay on file.
+        </p>
+        <div className="modal-actions">
+          <button type="button" className="btn" onClick={onClose}>Keep it</button>
+          <button type="button" className="btn btn-danger" disabled={remove.isPending} onClick={() => remove.mutate()}>
+            {remove.isPending ? 'Removing…' : 'Remove login'}
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+/** What the student owes, for those who may see fees. */
+function FeeLine({ id }: { id: string }) {
+  const access = useAccess();
+  const q = useQuery({
+    queryKey: ['fees', 'student', id],
+    queryFn: () => api<FeeAccount>(`/api/fees/students/${id}`),
+    enabled: access.can('fees.view'),
+  });
+  const f = q.data;
+  if (!f) return null;
+  return (
+    <div className="row-center" style={{ justifyContent: 'space-between' }}>
+      <div>
+        <p className="tiny strong muted" style={{ letterSpacing: '0.06em', textTransform: 'uppercase' }}>Fees</p>
+        {f.totals.overdue > 0 ? (
+          <span className="badge badge-bad num"><Icon name="alert" size={14} /> {formatInr(f.totals.overdue)} overdue</span>
+        ) : f.totals.outstanding > 0 ? (
+          <span className="badge badge-muted num"><Icon name="clock" size={14} /> {formatInr(f.totals.outstanding)} due later</span>
+        ) : (
+          <span className="badge badge-ok"><Icon name="check" size={14} /> All paid</span>
+        )}
+      </div>
+      {f.can.collect && f.totals.outstanding > 0 && (
+        <Link className="btn" to={`/fees?student=${id}`}>Collect</Link>
+      )}
+    </div>
   );
 }
 

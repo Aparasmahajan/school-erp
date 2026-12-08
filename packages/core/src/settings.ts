@@ -9,6 +9,12 @@ export interface SchoolSettings {
   staffStartTime: string;
   /** Location readings less precise than this are refused. */
   geoMaxAccuracyM: number;
+  /** Message a parent when their child is marked absent in today's register. */
+  absenceMessages: boolean;
+  /** Wait this long after the register is saved, so a wrong mark can be corrected first. */
+  absenceDelayMinutes: number;
+  /** How parents get messages, when both are set up. */
+  parentChannel: 'SMS' | 'WHATSAPP';
 }
 
 export const SETTING_KEYS = [
@@ -18,6 +24,9 @@ export const SETTING_KEYS = [
   'accentColor',
   'staffStartTime',
   'geoMaxAccuracyM',
+  'absenceMessages',
+  'absenceDelayMinutes',
+  'parentChannel',
 ] as const satisfies readonly (keyof SchoolSettings)[];
 
 export function defaultSettings(now: Date = new Date()): SchoolSettings {
@@ -30,12 +39,17 @@ export function defaultSettings(now: Date = new Date()): SchoolSettings {
     accentColor: '#13795B',
     staffStartTime: '08:00',
     geoMaxAccuracyM: 100,
+    absenceMessages: false,
+    absenceDelayMinutes: 30,
+    parentChannel: 'SMS',
   };
 }
 
 export function settingsFromRows(rows: { id: string; value: string }[], fallback: SchoolSettings): SchoolSettings {
   const map = new Map(rows.map((r) => [r.id, r.value]));
   const num = Number(map.get('geoMaxAccuracyM'));
+  const delay = map.has('absenceDelayMinutes') ? Number(map.get('absenceDelayMinutes')) : NaN;
+  const channel = map.get('parentChannel');
   return {
     schoolName: map.get('schoolName') || fallback.schoolName,
     timezone: map.get('timezone') || fallback.timezone,
@@ -43,5 +57,8 @@ export function settingsFromRows(rows: { id: string; value: string }[], fallback
     accentColor: map.get('accentColor') || fallback.accentColor,
     staffStartTime: map.get('staffStartTime') || fallback.staffStartTime,
     geoMaxAccuracyM: Number.isFinite(num) && num > 0 ? num : fallback.geoMaxAccuracyM,
+    absenceMessages: map.has('absenceMessages') ? map.get('absenceMessages') === 'true' : fallback.absenceMessages,
+    absenceDelayMinutes: Number.isInteger(delay) && delay >= 0 ? delay : fallback.absenceDelayMinutes,
+    parentChannel: channel === 'SMS' || channel === 'WHATSAPP' ? channel : fallback.parentChannel,
   };
 }

@@ -2,6 +2,8 @@ import { Hono } from 'hono';
 import {
   attendanceStats,
   countMarks,
+  coversDate,
+  isLive,
   isIsoDate,
   newId,
   percentPresent,
@@ -13,6 +15,7 @@ import {
 import { audit, getSettings, guard, sectionLabels, type AppEnv, type Deps } from '../context';
 import { HttpError, badRequest, notFound } from '../lib/errors';
 import { readBody } from '../lib/http';
+import { syncAbsences } from '../notify/notifier';
 
 /**
  * Student attendance: one record per section per day, saved in ONE request.
@@ -25,19 +28,20 @@ import { readBody } from '../lib/http';
  *   past day    needs attendance.amend on the section (and is labelled as an amendment)
  *   future      refused
  */
-export function attendanceRoutes({ store, config }: Deps) {
+export function attendanceRoutes({ store, config, notifier }: Deps) {
   const r = new Hono<AppEnv>();
 
   r.get('/', async (c) => {
     const g = guard(c);
     const sectionId = c.req.query('sectionId') ?? '';
-    const [settings, sections, classes, students, records, users] = await Promise.all([
+    const [settings, sections, classes, students, records, users, leave] = await Promise.all([
       getSettings(store, config),
       store.all('sections'),
       store.all('classes'),
       store.all('students'),
       store.all('attendance'),
       store.all('users'),
+      store.all('leave_requests'),
     ]);
     const today = todayIn(settings.timezone);
     const date = c.req.query('date') || today;
@@ -55,6 +59,12 @@ export function attendanceRoutes({ store, config }: Deps) {
     const inRecord = new Set(Object.keys(record?.marks ?? {}));
     const nameOf = new Map(users.map((u) => [u.id, u.name]));
 
+    const leaveOn = new Map<string, 'APPROVED' | 'PENDING'>();
+    for (const l of leave) {
+      if (l.kind !== 'STUDENT' || !isLive(l) || !coversDate(l, date)) continue;
+      if (l.status === 'APPROVED' || !leaveOn.has(l.studentId)) leaveOn.set(l.studentId, l.status as 'APPROVED' | 'PENDING');
+    }
+
     const roster = students
       .filter((s) => s.sectionId === section.id && (s.status === 'ACTIVE' || inRecord.has(s.id)))
       .sort((a, b) => (a.rollNo ?? 999) - (b.rollNo ?? 999) || a.firstName.localeCompare(b.firstName))
@@ -64,6 +74,8 @@ export function attendanceRoutes({ store, config }: Deps) {
         rollNo: s.rollNo,
         admissionNo: s.admissionNo,
         attendancePct: stats.get(s.id)?.pct ?? null,
+        // Approved leave pre-fills "Leave"; a request still waiting is only flagged. No reason here.
+        leave: leaveOn.get(s.id) ?? null,
       }));
 
     const mode =
@@ -100,9 +112,16 @@ export function attendanceRoutes({ store, config }: Deps) {
     if (isToday) g.require('attendance.mark', t, "You can't mark attendance for this section.");
     else g.require('attendance.amend', t, "You can't change past attendance for this section.");
 
-    const now = new Date().toISOString();
-    const { row, before } = await store.exclusive(async () => {
-      const [students, records] = await Promise.all([store.all('students'), store.all('attendance')]);
+    const nowDate = new Date();
+    const now = nowDate.toISOString();
+    const { row, before, messages } = await store.exclusive(async () => {
+      const [students, records, guardians, sections, classes] = await Promise.all([
+        store.all('students'),
+        store.all('attendance'),
+        store.all('guardians'),
+        store.all('sections'),
+        store.all('classes'),
+      ]);
       const existing = records.find((x) => x.sectionId === section.id && x.date === body.date) ?? null;
       const active = students.filter((s) => s.sectionId === section.id && s.status === 'ACTIVE');
       const allowed = new Set([...active.map((s) => s.id), ...Object.keys(existing?.marks ?? {})]);
@@ -118,6 +137,18 @@ export function attendanceRoutes({ store, config }: Deps) {
       }
 
       const counts = countMarks(body.marks);
+      // Parents of absent students hear about it (when the school has turned that on).
+      const messages = await syncAbsences(store, notifier, {
+        date: body.date,
+        today,
+        sectionLabel: sectionLabels(sections, classes).get(section.id) ?? section.name,
+        marks: body.marks,
+        students,
+        guardians,
+        settings,
+        actorId: g.actor.userId,
+        now: nowDate,
+      });
       if (existing) {
         const updated = await store.update('attendance', existing.id, {
           marks: body.marks,
@@ -125,7 +156,7 @@ export function attendanceRoutes({ store, config }: Deps) {
           updatedBy: g.actor.userId,
           updatedAt: now,
         });
-        return { row: updated!, before: existing };
+        return { row: updated!, before: existing, messages };
       }
       const created: AttendanceRow = {
         id: newId('att'),
@@ -139,7 +170,7 @@ export function attendanceRoutes({ store, config }: Deps) {
         updatedAt: '',
       };
       await store.insert('attendance', [created]);
-      return { row: created, before: null };
+      return { row: created, before: null, messages };
     });
 
     const changed = Object.keys(body.marks).filter((id) => before?.marks?.[id] !== body.marks[id]);
@@ -149,14 +180,19 @@ export function attendanceRoutes({ store, config }: Deps) {
       entity: 'attendance',
       entityId: row.id,
       before: before && { present: before.present, absent: before.absent, late: before.late, leave: before.leave },
-      after: { sectionId: section.id, date: body.date, present: row.present, absent: row.absent, late: row.late, leave: row.leave, changed: changed.length },
+      after: {
+        sectionId: section.id, date: body.date, present: row.present, absent: row.absent, late: row.late, leave: row.leave,
+        changed: changed.length, queued: messages.queued, cancelled: messages.cancelled,
+      },
     });
 
+    if (messages.queued) notifier.poke();
     return c.json({
       id: row.id,
       created: !before,
       savedAt: now,
       counts: { present: row.present ?? 0, absent: row.absent ?? 0, late: row.late ?? 0, leave: row.leave ?? 0 },
+      messages,
     });
   });
 

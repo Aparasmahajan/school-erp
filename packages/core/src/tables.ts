@@ -151,6 +151,119 @@ export interface StaffAttendanceRow {
   checkOutZoneId: string;
 }
 
+/** A kind of fee: Tuition, Transport, Annual charges, Late fee… */
+export interface FeeHeadRow {
+  id: string;
+  name: string;
+  sortOrder: number | null;
+  active: boolean;
+}
+
+/**
+ * One charge. For a whole class (`classId`), the whole school (both empty) or one student
+ * (`studentId`, e.g. a transport month or a late fee). Amounts are whole rupees.
+ */
+export interface FeeItemRow {
+  id: string;
+  headId: string;
+  label: string;
+  classId: string;
+  studentId: string;
+  amount: number | null;
+  dueDate: string;
+  active: boolean;
+  createdBy: string;
+  createdAt: string;
+}
+
+/** Reduces what one student owes for one charge. A full waiver is a concession of the whole amount. */
+export interface FeeConcessionRow {
+  id: string;
+  itemId: string;
+  studentId: string;
+  amount: number | null;
+  reason: string;
+  grantedBy: string;
+  grantedAt: string;
+}
+
+export interface ReceiptLine {
+  itemId: string;
+  label: string;
+  amount: number;
+}
+
+/** Never deleted: a mistake is cancelled with a reason, and the number is not reused. */
+export interface FeeReceiptRow {
+  id: string;
+  receiptNo: string;
+  studentId: string;
+  date: string;
+  amount: number | null;
+  mode: string;
+  reference: string;
+  paidBy: string;
+  lines: ReceiptLine[] | null;
+  receivedBy: string;
+  createdAt: string;
+  cancelledAt: string;
+  cancelledBy: string;
+  cancelReason: string;
+}
+
+export type LeaveStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
+
+/** A leave request for a member of staff (`userId`) or a student (`studentId`). Dates inclusive. */
+export interface LeaveRow {
+  id: string;
+  kind: 'STAFF' | 'STUDENT';
+  userId: string;
+  studentId: string;
+  fromDate: string;
+  toDate: string;
+  type: string;
+  reason: string;
+  status: LeaveStatus;
+  requestedBy: string;
+  requestedAt: string;
+  decidedBy: string;
+  decidedAt: string;
+  decisionNote: string;
+}
+
+export type MessageKind = 'ABSENT' | 'FEES_DUE' | 'INVITE';
+export type MessageChannel = 'SMS' | 'WHATSAPP' | 'EMAIL';
+/** QUEUED waits for `sendAfter`; FAILED was refused or ran out of tries; CANCELLED was no longer needed. */
+export type MessageStatus = 'QUEUED' | 'SENT' | 'FAILED' | 'CANCELLED';
+
+/**
+ * One message to a parent or member of staff (the outbox and its history). The text is
+ * built from `kind` + `params` when it is sent, so an invite link is minted fresh at that
+ * moment and never stored.
+ */
+export interface MessageRow {
+  id: string;
+  kind: MessageKind;
+  channel: MessageChannel;
+  /** Phone number in +91… form, or an email address. */
+  to: string;
+  toName: string;
+  studentId: string;
+  userId: string;
+  /** What the message is about, e.g. `ABSENT:stu_x:2026-12-08`. Finds earlier messages for it. */
+  refKey: string;
+  params: Record<string, string> | null;
+  status: MessageStatus;
+  attempts: number | null;
+  sendAfter: string;
+  sentAt: string;
+  providerRef: string;
+  error: string;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface AuditRow {
   id: string;
   at: string;
@@ -176,6 +289,12 @@ export interface Tables {
   geofences: GeofenceRow;
   staff_attendance: StaffAttendanceRow;
   audit: AuditRow;
+  fee_heads: FeeHeadRow;
+  fee_items: FeeItemRow;
+  fee_concessions: FeeConcessionRow;
+  fee_receipts: FeeReceiptRow;
+  leave_requests: LeaveRow;
+  messages: MessageRow;
 }
 
 export type TableName = keyof Tables;
@@ -228,6 +347,32 @@ export const TABLES: SchemaSpec<Tables> = {
   audit: {
     id: 'string', at: 'string', actorId: 'string', action: 'string', entity: 'string',
     entityId: 'string', before: 'json', after: 'json',
+  },
+  // New tables go after the existing ones, like new columns.
+  fee_heads: { id: 'string', name: 'string', sortOrder: 'number', active: 'boolean' },
+  fee_items: {
+    id: 'string', headId: 'string', label: 'string', classId: 'string', studentId: 'string',
+    amount: 'number', dueDate: 'string', active: 'boolean', createdBy: 'string', createdAt: 'string',
+  },
+  fee_concessions: {
+    id: 'string', itemId: 'string', studentId: 'string', amount: 'number', reason: 'string',
+    grantedBy: 'string', grantedAt: 'string',
+  },
+  fee_receipts: {
+    id: 'string', receiptNo: 'string', studentId: 'string', date: 'string', amount: 'number',
+    mode: 'string', reference: 'string', paidBy: 'string', lines: 'json', receivedBy: 'string',
+    createdAt: 'string', cancelledAt: 'string', cancelledBy: 'string', cancelReason: 'string',
+  },
+  leave_requests: {
+    id: 'string', kind: 'string', userId: 'string', studentId: 'string', fromDate: 'string',
+    toDate: 'string', type: 'string', reason: 'string', status: 'string', requestedBy: 'string',
+    requestedAt: 'string', decidedBy: 'string', decidedAt: 'string', decisionNote: 'string',
+  },
+  messages: {
+    id: 'string', kind: 'string', channel: 'string', to: 'string', toName: 'string',
+    studentId: 'string', userId: 'string', refKey: 'string', params: 'json', status: 'string',
+    attempts: 'number', sendAfter: 'string', sentAt: 'string', providerRef: 'string',
+    error: 'string', createdBy: 'string', createdAt: 'string', updatedAt: 'string',
   },
 };
 

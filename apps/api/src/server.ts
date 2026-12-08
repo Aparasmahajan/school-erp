@@ -4,6 +4,9 @@ import { serveStatic } from '@hono/node-server/serve-static';
 import { createApp } from './app';
 import { ConfigError, loadConfig } from './config';
 import { DEMO_LOGINS, DEMO_PASSWORD, seedDemo } from './seed/demo';
+import { CHANNEL_LABEL, Notifier } from './notify/notifier';
+import type { MessageChannel } from '@school/core';
+import { sendersFromConfig } from './notify/senders';
 import { createStore } from './store';
 import { Telemetry } from './telemetry/telemetry';
 
@@ -27,7 +30,15 @@ if (config.demoSeed && store.kind !== 'sheets' && (await store.all('students')).
   for (const l of DEMO_LOGINS) console.log(`  ${l.email.padEnd(24)} ${l.label}`);
 }
 
-const app = createApp({ store, config });
+const notifier = new Notifier(store, config, sendersFromConfig(config));
+const app = createApp({ store, config, notifier });
+notifier.start();
+const channels = Object.entries(notifier.channels()).filter(([, state]) => state !== 'off');
+console.log(
+  channels.length
+    ? `Messages: ${channels.map(([ch, state]) => (state === 'test' ? `${CHANNEL_LABEL[ch as MessageChannel]} (test: printed here, not sent)` : CHANNEL_LABEL[ch as MessageChannel])).join(', ')}.`
+    : 'Messages: no SMS, WhatsApp or email provider is set up, so nothing is sent.'
+);
 
 // Production: serve the built web app from this process, so pages and API share one
 // origin and the session cookie stays first-party.

@@ -77,7 +77,7 @@ describe('telemetry worker', () => {
     const hb = received.find((r) => r.url === '/api/ingest/heartbeat');
     expect(hb).toBeDefined();
     expect(hb!.auth).toBe('Bearer ik_test_key');
-    expect(hb!.body).toMatchObject({ schoolId: 'sch_test', students: 180, staff: 9, schemaVersion: 1 });
+    expect(hb!.body).toMatchObject({ schoolId: 'sch_test', students: 180, staff: 9, schemaVersion: 4 });
     expect(hb!.body.appVersion).toMatch(/^\d+\.\d+\.\d+$/);
   });
 

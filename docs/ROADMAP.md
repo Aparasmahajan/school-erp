@@ -5,16 +5,40 @@ tables to `tables.ts` (new columns at the end only), and routes guarded the same
 
 ## Next
 
-1. **Bulk import students** from a Google Sheet or CSV (schools start with hundreds), with
-   a preview and per-row errors.
-2. **Fees**: fee heads, term dues, collection counter with receipts (designed on the
-   canvas), day book, overdue list, concessions behind a sensitive capability.
-3. **Leave**: staff and student leave requests with approval; approved student leave
-   pre-fills "Leave" in the register.
-4. **Parent logins**: link a guardian row to a user (`guardians.userId`); `OWN_CHILD` reach
-   already exists. Parent view of attendance and fees.
-5. **Notifications**: SMS/WhatsApp to guardians of absent students, fee reminders, invite
-   delivery by email/SMS instead of copying links.
+1. ~~Bulk import students~~ **Built**: Students → Import (`/students/import`,
+   `POST /api/students/import`). CSV file or cells pasted from Google Sheets/Excel, column
+   matching, a dry-run check with per-row problems, all-or-nothing save (up to 1,000 rows),
+   one audit entry. Not yet: reading a Google Sheet by link, or .xlsx files directly.
+2. ~~Fees~~ **Built**: fee heads; charges per class, whole school or one student; collection
+   counter with partial payments and printable receipts (`SPS/26-27/00042`, never reused);
+   day book by payment mode; overdue list (class teachers see their class); concessions
+   and receipt cancellation behind sensitive capabilities. Whole rupees only. Not yet:
+   automatic late fees, a waiver request/approval flow, transport routes as their own
+   module, online payment, scheduled (automatic) fee reminders.
+3. ~~Leave~~ **Built**: staff apply for their own leave and the principal approves it
+   (nobody approves their own); class teachers and the office record student leave, approved
+   at once when the recorder may approve it. Approved student leave pre-fills "Leave" in an
+   unsaved register; waiting requests are flagged; staff attendance shows "On leave". Not
+   yet: leave balances per type, half days, a holiday calendar (only Sundays are skipped),
+   changing already-saved registers when leave is approved late, and messages about leave
+   decisions.
+4. ~~Parent logins~~ **Built**: "Give login" on a guardian in the student's profile
+   (`parents.manage`, office and principal) creates an invite link, or adds the child to a
+   login the email already has (siblings, a teacher who is also a parent). Parents land on
+   "My children": today's mark and recent days, the year's attendance, fees due and receipts,
+   leave with "Ask for leave" (waits for the class teacher). Removing the last link ends the
+   PARENT role at once; a class teacher can't drop a guardian who has a login by editing the
+   student. Not yet: sign-in by phone number/OTP,
+   online fee payment, a parent changing their own contact details, and hiding one guardian's
+   phone number from another (separated parents).
+5. ~~Notifications~~ **Built**: an outbox (`messages` table) sent by the API every 30 s with
+   retries; SMS (Twilio), WhatsApp (Cloud API templates) and email (SMTP), each off until set
+   up. Absence messages after today's register is saved (School settings: on/off, a wait so
+   corrections cancel them, SMS or WhatsApp); fee reminders from Overdue fees (`fees.remind`,
+   once a week per student); login links sent by email/SMS/WhatsApp for parents and staff;
+   a message log with resend/stop (`messages.view`). See `NOTIFICATIONS.md`. Not yet:
+   delivery reports, short invite links, other languages or school-edited wording, parents
+   choosing their channel or opting out.
 6. **Password reset** and "sign out everywhere".
 
 ## Then

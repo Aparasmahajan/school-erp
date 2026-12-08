@@ -19,6 +19,8 @@ export function meRoutes({ store, config }: Deps) {
       user: publicUser(c.get('user')),
       roles: g.actor.roles,
       classTeacherOf: g.actor.classTeacherOf,
+      // Linked children a parent login can open (for the "My children" screen).
+      children: g.reaches('students.view').includes('OWN_CHILD') ? g.actor.children.length : 0,
       access,
       school: settings,
       today: todayIn(settings.timezone),

@@ -2,21 +2,38 @@ import { Hono } from 'hono';
 import {
   STAFF_ROLE_KEYS,
   createStaffInput,
+  maskPhone,
   newId,
+  staffInviteInput,
   updateStaffInput,
+  type MessageChannel,
+  type MessageRow,
   type RoleKey,
   type UserRow,
 } from '@school/core';
 import { signInvite } from '../auth/tokens';
-import { SCHOOL, activeRolesOf, audit, guard, publicUser, sectionLabels, type AppEnv, type Deps } from '../context';
+import { SCHOOL, activeRolesOf, audit, getSettings, guard, publicUser, sectionLabels, type AppEnv, type Deps } from '../context';
 import { HttpError, badRequest, conflict, forbidden, notFound } from '../lib/errors';
 import { readBody } from '../lib/http';
+import { CHANNEL_LABEL, queueInvite } from '../notify/notifier';
 
-export function staffRoutes({ store, config }: Deps) {
+export function staffRoutes({ store, config, notifier }: Deps) {
   const r = new Hono<AppEnv>();
 
   const inviteUrl = async (userId: string) =>
     `${config.publicUrl}/accept-invite?token=${encodeURIComponent(await signInvite(userId, config.sessionSecret))}`;
+
+  /** Where an invite goes by `sendBy`, or an error before anything is saved. */
+  function inviteAddress(sendBy: MessageChannel | undefined, person: { name: string; email: string; phone: string }): string | null {
+    if (!sendBy) return null;
+    if (!notifier.has(sendBy)) throw conflict(`${CHANNEL_LABEL[sendBy]} is not set up on this server. Copy the link instead.`);
+    if (sendBy === 'EMAIL') return person.email;
+    const to = notifier.phone(person.phone);
+    if (!to) throw badRequest(`${person.name} has no phone number a message can go to.`);
+    return to;
+  }
+
+  const sentView = (m: MessageRow | null) => (m ? { channel: m.channel, to: m.channel === 'EMAIL' ? m.to : maskPhone(m.to) } : null);
 
   r.get('/', async (c) => {
     const g = guard(c);
@@ -28,9 +45,14 @@ export function staffRoutes({ store, config }: Deps) {
       store.all('classes'),
     ]);
     const labels = sectionLabels(sections, classes);
+    // Parents aren't staff, including one whose last child link was removed (no roles left).
+    const everParentOnly = (id: string) => {
+      const held = userRoles.filter((r) => r.userId === id);
+      return held.length > 0 && held.every((r) => r.role === 'PARENT');
+    };
     const staff = users
       .map((u) => ({ u, roles: activeRolesOf(userRoles, u.id) }))
-      .filter(({ roles }) => roles.length === 0 || roles.some((r) => STAFF_ROLE_KEYS.includes(r)))
+      .filter(({ u, roles }) => roles.some((r) => STAFF_ROLE_KEYS.includes(r)) || (roles.length === 0 && !everParentOnly(u.id)))
       .filter(({ u }) => g.can('staff.view', { kind: 'user', userId: u.id }))
       .map(({ u, roles }) => ({
         ...publicUser(u),
@@ -48,7 +70,9 @@ export function staffRoutes({ store, config }: Deps) {
     if (body.roles.includes('PRINCIPAL') && !g.can('roles.manage', SCHOOL)) {
       throw forbidden('Only someone who can change roles and access can make another Principal.');
     }
-    const user = await store.exclusive(async () => {
+    const sendTo = inviteAddress(body.sendBy, body);
+    const { schoolName } = await getSettings(store, config);
+    const { user, sent } = await store.exclusive(async () => {
       const users = await store.all('users');
       if (users.some((u) => u.email.toLowerCase() === body.email)) throw conflict(`${body.email} already has an account.`);
       const now = new Date().toISOString();
@@ -70,11 +94,23 @@ export function staffRoutes({ store, config }: Deps) {
           id: newId('ur'), userId: row.id, role, validFrom: now, validTo: '', assignedBy: g.actor.userId, assignedAt: now,
         }))
       );
-      return row;
+      const sent =
+        body.sendBy && sendTo
+          ? await queueInvite(store, { user: row, channel: body.sendBy, to: sendTo, toName: row.name, schoolName, actorId: g.actor.userId, now: new Date() })
+          : null;
+      return { user: row, sent };
     });
-    await audit(store, { actorId: g.actor.userId, action: 'staff.invite', entity: 'user', entityId: user.id, before: null, after: { name: user.name, email: user.email, roles: body.roles } });
-    // Email/SMS delivery isn't wired up yet, so the link is handed back to pass on.
-    return c.json({ id: user.id, inviteUrl: await inviteUrl(user.id) }, 201);
+    await audit(store, {
+      actorId: g.actor.userId,
+      action: 'staff.invite',
+      entity: 'user',
+      entityId: user.id,
+      before: null,
+      after: { name: user.name, email: user.email, roles: body.roles, channel: sent?.channel },
+    });
+    if (sent) notifier.poke();
+    // The link is also handed back, to pass on by hand.
+    return c.json({ id: user.id, inviteUrl: await inviteUrl(user.id), sent: sentView(sent) }, 201);
   });
 
   r.patch('/:id', async (c) => {
@@ -101,9 +137,10 @@ export function staffRoutes({ store, config }: Deps) {
       let added: RoleKey[] = [];
       let removed: RoleKey[] = [];
       if (body.roles) {
+        // Only staff roles change here; a PARENT role stays with its guardian links.
         const wanted = [...new Set(body.roles)];
         added = wanted.filter((r) => !current.includes(r));
-        removed = current.filter((r) => !wanted.includes(r));
+        removed = current.filter((r) => STAFF_ROLE_KEYS.includes(r) && !wanted.includes(r));
         if ((added.includes('PRINCIPAL') || removed.includes('PRINCIPAL')) && !canPrincipal) {
           throw forbidden('Only someone who can change roles and access can add or remove the Principal role.');
         }
@@ -129,7 +166,10 @@ export function staffRoutes({ store, config }: Deps) {
       if (body.phone !== undefined) fields.phone = body.phone;
       if (body.status !== undefined) fields.status = body.status;
       const updated = Object.keys(fields).length ? await store.update('users', id, fields) : target;
-      return { before: { ...publicUser(target), roles: current }, after: { ...publicUser(updated!), roles: body.roles ?? current } };
+      return {
+        before: { ...publicUser(target), roles: current },
+        after: { ...publicUser(updated!), roles: body.roles ? [...current.filter((r) => !removed.includes(r)), ...added] : current },
+      };
     });
 
     await audit(store, { actorId: g.actor.userId, action: 'staff.update', entity: 'user', entityId: id, ...result });
@@ -139,10 +179,24 @@ export function staffRoutes({ store, config }: Deps) {
   r.post('/:id/invite', async (c) => {
     const g = guard(c);
     g.require('staff.manage', SCHOOL, "You can't send invites.");
-    const target = (await store.all('users')).find((u) => u.id === c.req.param('id'));
-    if (!target) throw notFound('No such staff member.');
-    if (target.passwordHash || target.status !== 'INVITED') throw new HttpError(409, 'They have already set a password.');
-    return c.json({ inviteUrl: await inviteUrl(target.id) });
+    const body = await readBody(c, staffInviteInput);
+    const { schoolName } = await getSettings(store, config);
+    const { target, sent } = await store.exclusive(async () => {
+      const target = (await store.all('users')).find((u) => u.id === c.req.param('id'));
+      if (!target) throw notFound('No such staff member.');
+      if (target.passwordHash || target.status !== 'INVITED') throw new HttpError(409, 'They have already set a password.');
+      const sendTo = inviteAddress(body.sendBy, target);
+      const sent =
+        body.sendBy && sendTo
+          ? await queueInvite(store, { user: target, channel: body.sendBy, to: sendTo, toName: target.name, schoolName, actorId: g.actor.userId, now: new Date() })
+          : null;
+      return { target, sent };
+    });
+    if (sent) {
+      await audit(store, { actorId: g.actor.userId, action: 'staff.invite_sent', entity: 'user', entityId: target.id, before: null, after: { kind: 'INVITE', channel: sent.channel } });
+      notifier.poke();
+    }
+    return c.json({ inviteUrl: await inviteUrl(target.id), sent: sentView(sent) });
   });
 
   return r;

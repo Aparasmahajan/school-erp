@@ -9,7 +9,7 @@ problems found in the previous ERP that this project must not repeat.
 - `npm run dev`: API (:8787) + web (:5173). Needs `apps/api/.env` (`npm run setup:env`).
 - `npm test`: vitest in every package. `npm run typecheck`: tsc in every package.
 - `npm run build`: web build. `npm start`: API (serves the web build if `WEB_DIST` is set).
-- Demo logins: `principal@ / office@ / teacher@ / accounts@demo.school`, password `Demo@12345`
+- Demo logins: `principal@ / office@ / teacher@ / accounts@ / parent@demo.school`, password `Demo@12345`
   (file/memory storage with `DEMO_SEED=true`; refused in production).
 
 ## Layout
@@ -24,6 +24,10 @@ problems found in the previous ERP that this project must not repeat.
 - `apps/desktop`: Tauri 2 shell (Rust); builds the installer on Windows.
 - `packages/server`: `Store<M>` (Sheets / file / memory for any schema), `HttpError`,
   `readBody`, passwords, `RateLimiter`. `apps/api/src/store|lib|auth` re-export these.
+- `apps/api/src/notify/`: `notifier.ts` (outbox: queue rows in `messages`, send due ones,
+  retry, re-check before sending), `senders.ts` (Twilio, WhatsApp Cloud API, SMTP, log),
+  `templates.ts` (fixed wording, registered with DLT/Meta). Routes add rows inside their
+  own `exclusive`; only the notifier sends.
 - `apps/api/src/telemetry/`: `telemetry.ts` (main thread: strips audit rows with
   `safeDetail`, builds heartbeats) and `worker.mjs` (plain JS worker thread: outbox file,
   batching, backoff, delivery to the console).
@@ -68,4 +72,5 @@ tables in `tables.ts` → schemas → route file registered in `app.ts` → page
 `docs/CONTEXT.md` (decisions, old-ERP findings), `docs/ARCHITECTURE.md` (request flow,
 storage, Sheets limits, deployment, security checklist), `docs/GEOFENCED_ATTENDANCE.md`,
 `docs/CONTROL_CONSOLE.md` (super admin console, worker thread, privacy allow-list, keys),
+`docs/NOTIFICATIONS.md` (SMS/WhatsApp/email outbox, providers, template wording),
 `docs/DESIGN.md` (tokens, screens, canvas link), `docs/ROADMAP.md`.

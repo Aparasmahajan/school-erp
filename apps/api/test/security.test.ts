@@ -30,11 +30,18 @@ async function allPresent(token: string, sectionId: string, date = today) {
 describe('old ERP #4: routes without a login check', () => {
   const routes: [string, string][] = [
     ['GET', '/api/me'], ['GET', '/api/dashboard'], ['GET', '/api/students'], ['GET', '/api/students/x'],
-    ['POST', '/api/students'], ['PATCH', '/api/students/x'], ['GET', '/api/attendance?sectionId=x'],
+    ['POST', '/api/students'], ['POST', '/api/students/import'], ['PATCH', '/api/students/x'], ['GET', '/api/attendance?sectionId=x'],
     ['PUT', '/api/attendance'], ['GET', '/api/attendance/summary'], ['GET', '/api/classes'], ['POST', '/api/classes'],
     ['GET', '/api/staff'], ['POST', '/api/staff'], ['PATCH', '/api/staff/x'], ['GET', '/api/roles'], ['PUT', '/api/roles'],
     ['GET', '/api/zones'], ['POST', '/api/zones'], ['GET', '/api/staff-attendance'], ['GET', '/api/staff-attendance/me'],
     ['POST', '/api/staff-attendance/check'], ['GET', '/api/settings'], ['PUT', '/api/settings'],
+    ['GET', '/api/fees/heads'], ['POST', '/api/fees/heads'], ['GET', '/api/fees/items'], ['POST', '/api/fees/items'],
+    ['PATCH', '/api/fees/items/x'], ['GET', '/api/fees/students/x'], ['POST', '/api/fees/receipts'], ['GET', '/api/fees/receipts/x'],
+    ['POST', '/api/fees/receipts/x/cancel'], ['PUT', '/api/fees/concessions'], ['GET', '/api/fees/day-book'], ['GET', '/api/fees/overdue'],
+    ['GET', '/api/leave'], ['POST', '/api/leave/staff'], ['POST', '/api/leave/students'], ['POST', '/api/leave/x/decide'],
+    ['POST', '/api/leave/x/cancel'], ['POST', '/api/guardians/x/login'], ['POST', '/api/guardians/x/login/remove'],
+    ['GET', '/api/family'], ['GET', '/api/messages'], ['GET', '/api/messages/channels'], ['POST', '/api/messages/x/retry'],
+    ['POST', '/api/messages/x/cancel'], ['POST', '/api/fees/reminders'],
     ['GET', '/api/some-route-added-later'],
   ];
   it.each(routes)('%s %s needs a session', async (method, path) => {

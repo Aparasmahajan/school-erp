@@ -1,6 +1,8 @@
 import { createApp } from '../src/app';
 import { loadConfig } from '../src/config';
 import { DEMO_PASSWORD, seedDemo } from '../src/seed/demo';
+import { Notifier } from '../src/notify/notifier';
+import type { Outgoing, Sender, Senders } from '../src/notify/senders';
 import { MemoryStore } from '../src/store/memory';
 
 export const TEST_ENV = {
@@ -10,13 +12,32 @@ export const TEST_ENV = {
   PUBLIC_URL: 'http://localhost:5173',
 };
 
-/** A fresh demo school in memory, plus helpers that talk to it over HTTP. */
-export async function setup() {
+/** A sender that keeps what it is given. `fail` can throw to act out a provider's refusal. */
+export function recordingSender(fail?: (m: Outgoing) => void): Sender & { sent: Outgoing[] } {
+  const sent: Outgoing[] = [];
+  return {
+    test: false,
+    sent,
+    async send(m) {
+      fail?.(m);
+      sent.push(m);
+      return `ref_${m.id}`;
+    },
+  };
+}
+
+/**
+ * A fresh demo school in memory, plus helpers that talk to it over HTTP. Messages go to
+ * `senders` (none by default: no channel is set up) and are only sent when a test calls
+ * `notifier.deliverDue()`.
+ */
+export async function setup(opts: { senders?: Senders } = {}) {
   const config = loadConfig(TEST_ENV);
   const store = new MemoryStore();
   await store.ensureSchema();
   await seedDemo(store);
-  const app = createApp({ store, config });
+  const notifier = new Notifier(store, config, opts.senders ?? {});
+  const app = createApp({ store, config, notifier });
 
   async function call(token: string | null, method: string, path: string, body?: unknown, headers: Record<string, string> = {}) {
     const res = await app.request(path, {
@@ -44,5 +65,5 @@ export async function setup() {
     throw new Error(`section ${label} not visible`);
   }
 
-  return { app, store, config, call, login, sectionId };
+  return { app, store, config, notifier, call, login, sectionId };
 }

@@ -1,10 +1,12 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ROLES, roleLabel, type RoleKey } from '@school/core/browser';
+import { ROLES, roleLabel, toE164, type RoleKey } from '@school/core/browser';
 import { api, errorText } from '../lib/api';
 import { dateTime } from '../lib/format';
+import { sentText, useChannels } from '../lib/messages';
 import { useMe } from '../lib/session';
-import type { StaffMember } from '../lib/types';
+import type { MessageChannel, SentTo, StaffMember } from '../lib/types';
+import { SendBy } from '../components/SendBy';
 import { Icon } from '../components/Icon';
 import { Avatar, CopyButton, Empty, Modal, Notice, Page, Spinner } from '../components/ui';
 
@@ -21,12 +23,9 @@ export function Staff() {
   const qc = useQueryClient();
   const q = useQuery({ queryKey: ['staff'], queryFn: () => api<Data>('/api/staff') });
   const [editing, setEditing] = useState<StaffMember | 'new' | null>(null);
-  const [link, setLink] = useState<{ name: string; url: string } | null>(null);
-
-  const reinvite = useMutation({
-    mutationFn: (s: StaffMember) => api<{ inviteUrl: string }>(`/api/staff/${s.id}/invite`, { method: 'POST' }).then((r) => ({ name: s.name, url: r.inviteUrl })),
-    onSuccess: setLink,
-  });
+  const [link, setLink] = useState<InviteLink | null>(null);
+  const [reinviting, setReinviting] = useState<StaffMember | null>(null);
+  const channels = useChannels();
 
   return (
     <Page
@@ -42,12 +41,17 @@ export function Staff() {
     >
       {q.isPending && <Spinner />}
       {q.error && <Notice tone="bad">{q.error.message}</Notice>}
-      {reinvite.error && <Notice tone="bad">{errorText(reinvite.error)}</Notice>}
       {link && (
         <Notice tone="ok">
-          <p>
-            Send this link to <strong>{link.name}</strong>. It lets them set a password and works for 7 days. (Email and SMS sending aren't set up yet.)
-          </p>
+          {link.sent ? (
+            <p>
+              {sentText(link.sent, channels.data?.[link.sent.channel] === 'test')} It lets <strong>{link.name}</strong> set a password and works for 7 days. You can also copy it:
+            </p>
+          ) : (
+            <p>
+              Send this link to <strong>{link.name}</strong>. It lets them set a password and works for 7 days.
+            </p>
+          )}
           <p className="tiny num" style={{ wordBreak: 'break-all', margin: '8px 0' }}>{link.url}</p>
           <CopyButton text={link.url} />
         </Notice>
@@ -94,7 +98,7 @@ export function Staff() {
                       <td style={{ whiteSpace: 'nowrap' }}>
                         <button type="button" className="btn btn-ghost" onClick={() => setEditing(s)}>Edit</button>
                         {s.status === 'INVITED' && (
-                          <button type="button" className="btn btn-ghost" onClick={() => reinvite.mutate(s)}>New link</button>
+                          <button type="button" className="btn btn-ghost" onClick={() => { setLink(null); setReinviting(s); }}>New link</button>
                         )}
                       </td>
                     )}
@@ -111,10 +115,20 @@ export function Staff() {
           isSelf={editing !== 'new' && editing.id === me?.user.id}
           canPrincipal={q.data.canManagePrincipal}
           onClose={() => setEditing(null)}
-          onInvited={(name, url) => {
+          onInvited={(l) => {
             setEditing(null);
-            setLink({ name, url });
+            setLink(l);
             void qc.invalidateQueries({ queryKey: ['staff'] });
+          }}
+        />
+      )}
+      {reinviting && (
+        <Reinvite
+          member={reinviting}
+          onClose={() => setReinviting(null)}
+          onDone={(l) => {
+            setReinviting(null);
+            setLink(l);
           }}
         />
       )}
@@ -133,18 +147,25 @@ function StaffForm({
   isSelf: boolean;
   canPrincipal: boolean;
   onClose: () => void;
-  onInvited: (name: string, url: string) => void;
+  onInvited: (l: InviteLink) => void;
 }) {
   const qc = useQueryClient();
   const [name, setName] = useState(initial?.name ?? '');
   const [email, setEmail] = useState(initial?.email ?? '');
   const [phone, setPhone] = useState(initial?.phone ?? '');
-  const [roles, setRoles] = useState<RoleKey[]>(initial?.roles ?? ['SUBJECT_TEACHER']);
+  // Staff roles only: a Parent role comes from the student's profile and stays as it is.
+  const [roles, setRoles] = useState<RoleKey[]>(initial?.roles.filter((r) => STAFF_ROLES.some((x) => x.key === r)) ?? ['SUBJECT_TEACHER']);
   const [status, setStatus] = useState(initial?.status ?? 'ACTIVE');
+  const [sendBy, setSendBy] = useState<MessageChannel | ''>('');
+  const channels = useChannels();
+  const phoneOk = toE164(phone) ? phone : '';
 
   const save = useMutation({
     mutationFn: async () => {
-      if (!initial) return api<{ inviteUrl: string }>('/api/staff', { method: 'POST', body: { name, email, phone, roles } });
+      if (!initial) {
+        const body = { name, email, phone, roles, ...(sendBy ? { sendBy } : {}) };
+        return api<{ inviteUrl: string; sent: SentTo | null }>('/api/staff', { method: 'POST', body });
+      }
       const body: Record<string, unknown> = { name, phone };
       if (!isSelf) {
         body.roles = roles;
@@ -155,7 +176,7 @@ function StaffForm({
     },
     onSuccess: (res) => {
       void qc.invalidateQueries({ queryKey: ['staff'] });
-      if (res) onInvited(name, res.inviteUrl);
+      if (res) onInvited({ name, url: res.inviteUrl, sent: res.sent });
       else onClose();
     },
   });
@@ -191,6 +212,7 @@ function StaffForm({
             );
           })}
         </fieldset>
+        {!initial && <SendBy channels={channels.data} value={sendBy} onChange={setSendBy} to={{ EMAIL: email.trim(), SMS: phoneOk, WHATSAPP: phoneOk }} />}
         {initial && initial.status !== 'INVITED' && !isSelf && (
           <label className="field">
             Account
@@ -203,6 +225,36 @@ function StaffForm({
         <div className="modal-actions">
           <button type="button" className="btn" onClick={onClose}>Cancel</button>
           <button className="btn btn-primary" disabled={save.isPending || roles.length === 0}>{save.isPending ? 'Saving…' : initial ? 'Save' : 'Create invite link'}</button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+interface InviteLink {
+  name: string;
+  url: string;
+  sent: SentTo | null;
+}
+
+/** A fresh invite link for someone who hasn't set a password, optionally sent to them. */
+function Reinvite({ member, onClose, onDone }: { member: StaffMember; onClose: () => void; onDone: (l: InviteLink) => void }) {
+  const [sendBy, setSendBy] = useState<MessageChannel | ''>('');
+  const channels = useChannels();
+  const phone = toE164(member.phone) ? member.phone : '';
+  const save = useMutation({
+    mutationFn: () => api<{ inviteUrl: string; sent: SentTo | null }>(`/api/staff/${member.id}/invite`, { method: 'POST', body: sendBy ? { sendBy } : {} }),
+    onSuccess: (r) => onDone({ name: member.name, url: r.inviteUrl, sent: r.sent }),
+  });
+  return (
+    <Modal title={`New invite link for ${member.name}`} onClose={onClose}>
+      <form className="stack" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
+        {save.error && <Notice tone="bad">{errorText(save.error)}</Notice>}
+        <p className="small">The new link works for 7 days. Earlier links keep working until they expire or a password is set.</p>
+        <SendBy channels={channels.data} value={sendBy} onChange={setSendBy} to={{ EMAIL: member.email, SMS: phone, WHATSAPP: phone }} />
+        <div className="modal-actions">
+          <button type="button" className="btn" onClick={onClose}>Cancel</button>
+          <button className="btn btn-primary" disabled={save.isPending}>{save.isPending ? 'Saving…' : 'Create link'}</button>
         </div>
       </form>
     </Modal>

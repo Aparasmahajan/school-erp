@@ -11,6 +11,7 @@ const DEFAULTS: Record<RoleKey, Partial<Record<CapabilityId, Reach>>> = {
   PRINCIPAL: {
     ...Object.fromEntries(CAPABILITY_IDS.map((c) => [c, 'SCHOOL'])),
     'staff_attendance.mark': 'SELF',
+    'leave.apply': 'SELF',
   },
   OFFICE_ADMIN: {
     'students.view': 'SCHOOL',
@@ -24,9 +25,21 @@ const DEFAULTS: Record<RoleKey, Partial<Record<CapabilityId, Reach>>> = {
     'staff.manage': 'SCHOOL',
     'classes.manage': 'SCHOOL',
     'settings.manage': 'SCHOOL',
+    'fees.view': 'SCHOOL',
+    'fees.collect': 'SCHOOL',
+    'leave.apply': 'SELF',
+    'leave.student': 'SCHOOL',
+    'parents.manage': 'SCHOOL',
+    'fees.remind': 'SCHOOL',
+    'messages.view': 'SCHOOL',
   },
   ACCOUNTANT: {
     'students.view': 'SCHOOL',
+    'fees.view': 'SCHOOL',
+    'fees.collect': 'SCHOOL',
+    'fees.manage': 'SCHOOL',
+    'fees.remind': 'SCHOOL',
+    'leave.apply': 'SELF',
     'staff_attendance.mark': 'SELF',
     'staff_attendance.view': 'SELF',
     'staff.view': 'SELF',
@@ -37,11 +50,16 @@ const DEFAULTS: Record<RoleKey, Partial<Record<CapabilityId, Reach>>> = {
     'attendance.view': 'OWN_CLASS',
     'attendance.mark': 'OWN_CLASS',
     'attendance.amend': 'OWN_CLASS',
+    'fees.view': 'OWN_CLASS',
+    'leave.apply': 'SELF',
+    'leave.student': 'OWN_CLASS',
+    'leave.approve_student': 'OWN_CLASS',
     'staff_attendance.mark': 'SELF',
     'staff_attendance.view': 'SELF',
     'staff.view': 'SELF',
   },
   SUBJECT_TEACHER: {
+    'leave.apply': 'SELF',
     'students.view': 'OWN_SECTIONS',
     'attendance.view': 'OWN_SECTIONS',
     'staff_attendance.mark': 'SELF',
@@ -51,18 +69,23 @@ const DEFAULTS: Record<RoleKey, Partial<Record<CapabilityId, Reach>>> = {
   PARENT: {
     'students.view': 'OWN_CHILD',
     'attendance.view': 'OWN_CHILD',
+    'fees.view': 'OWN_CHILD',
+    'leave.student': 'OWN_CHILD',
   },
 };
 
-export function defaultGrants(): Grant[] {
+export function defaultGrants(only?: readonly CapabilityId[]): Grant[] {
   const out: Grant[] = [];
   for (const [role, caps] of Object.entries(DEFAULTS) as [RoleKey, Partial<Record<CapabilityId, Reach>>][]) {
     for (const [capability, reach] of Object.entries(caps) as [CapabilityId, Reach][]) {
-      out.push({ role, capability, reach });
+      if (!only || only.includes(capability)) out.push({ role, capability, reach });
     }
   }
   return out;
 }
+
+/** Settings row holding the capability ids the saved roles matrix has decided on. */
+export const KNOWN_CAPABILITIES_KEY = 'roles.knownCapabilities';
 
 /**
  * Grants that can never be removed, so a school cannot lock itself out of its own roles
